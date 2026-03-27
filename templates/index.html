@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carnet d'Erreurs - Médecine</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --primary: #1a4a7a;
+    --primary-light: #2563a8;
+    --accent: #e8f0fe;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --warn: #d97706;
+    --bg: #f0f4f8;
+    --card: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --sidebar-w: 220px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+
+  /* SIDEBAR */
+  #sidebar {
+    width: var(--sidebar-w); background: var(--primary); color: white;
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  #sidebar .logo { padding: 24px 20px 16px; }
+  #sidebar .logo h1 { font-size: 15px; font-weight: 700; line-height: 1.3; }
+  #sidebar .logo p { font-size: 11px; opacity: 0.6; margin-top: 2px; }
+  #sidebar nav { flex: 1; padding: 8px 0; }
+  #sidebar nav a {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 20px; color: rgba(255,255,255,0.75);
+    text-decoration: none; font-size: 14px; cursor: pointer;
+    transition: all 0.15s; border-left: 3px solid transparent;
+  }
+  #sidebar nav a:hover { background: rgba(255,255,255,0.08); color: white; }
+  #sidebar nav a.active { background: rgba(255,255,255,0.12); color: white; border-left-color: #60a5fa; }
+  #sidebar nav a .icon { font-size: 18px; width: 22px; text-align: center; }
+  #sidebar .subject-list { padding: 0 0 12px; }
+  #sidebar .subject-list h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.45; padding: 10px 20px 6px; }
+  #sidebar .subject-chip {
+    display: block; padding: 7px 20px; font-size: 13px;
+    color: rgba(255,255,255,0.65); cursor: pointer; border-left: 3px solid transparent;
+    transition: all 0.15s;
+  }
+  #sidebar .subject-chip:hover { color: white; background: rgba(255,255,255,0.07); }
+  #sidebar .subject-chip.active { color: white; border-left-color: #60a5fa; }
+
+  /* MAIN */
+  #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #topbar {
+    background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 14px 28px; display: flex; align-items: center; gap: 12px;
+  }
+  #topbar h2 { font-size: 17px; font-weight: 600; flex: 1; }
+  #search-input {
+    padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; width: 220px; background: var(--bg);
+  }
+  #search-input:focus { outline: none; border-color: var(--primary-light); }
+  .btn {
+    padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 500;
+    border: none; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: var(--primary-light); }
+  .btn-success { background: var(--success); color: white; }
+  .btn-success:hover { opacity: 0.9; }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-danger:hover { opacity: 0.9; }
+  .btn-outline { background: white; color: var(--primary); border: 1px solid var(--border); }
+  .btn-outline:hover { background: var(--accent); }
+  .btn-sm { padding: 5px 12px; font-size: 13px; }
+
+  #content { flex: 1; overflow-y: auto; padding: 24px 28px; }
+
+  /* VIEWS */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* CARDS GRID */
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .error-card {
+    background: var(--card); border-radius: 12px; padding: 18px;
+    border: 1px solid var(--border); transition: box-shadow 0.15s;
+  }
+  .error-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  .card-header { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+  .subject-badge {
+    padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px; flex-shrink: 0;
+  }
+  .card-actions { margin-left: auto; display: flex; gap: 6px; }
+  .icon-btn { background: none; border: none; cursor: pointer; font-size: 16px; padding: 2px 4px; opacity: 0.5; transition: opacity 0.1s; }
+  .icon-btn:hover { opacity: 1; }
+  .card-question { font-size: 14px; font-weight: 500; line-height: 1.5; margin-bottom: 8px; }
+  .card-answer { font-size: 13px; color: var(--muted); line-height: 1.5; border-top: 1px solid var(--border); padding-top: 8px; }
+  .card-footer { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .tag { background: var(--accent); color: var(--primary); padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+  .card-meta { margin-left: auto; font-size: 11px; color: var(--muted); }
+  .diff-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* MODAL */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; padding: 20px;
+  }
+  .modal-bg.hidden { display: none; }
+  .modal {
+    background: white; border-radius: 16px; padding: 28px;
+    width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { font-size: 18px; margin-bottom: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--muted); }
+  .form-group input, .form-group textarea, .form-group select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 14px; font-family: inherit;
+  }
+  .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+    outline: none; border-color: var(--primary-light);
+  }
+  .form-group textarea { resize: vertical; min-height: 90px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+  .diff-select { display: flex; gap: 8px; }
+  .diff-btn {
+    flex: 1; padding: 8px; border: 2px solid var(--border); border-radius: 8px;
+    background: white; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.15s;
+  }
+  .diff-btn.d1.sel { border-color: var(--success); background: #dcfce7; color: var(--success); }
+  .diff-btn.d2.sel { border-color: var(--warn); background: #fef3c7; color: var(--warn); }
+  .diff-btn.d3.sel { border-color: var(--danger); background: #fee2e2; color: var(--danger); }
+
+  /* FLASHCARD */
+  #review-view { max-width: 680px; margin: 0 auto; }
+  .review-controls { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+  .review-controls select { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+  .progress-bar-wrap { background: var(--border); border-radius: 99px; height: 6px; flex: 1; }
+  .progress-bar { background: var(--primary); height: 100%; border-radius: 99px; transition: width 0.3s; }
+  .progress-label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+  .flashcard-wrap { perspective: 1000px; margin: 0 auto; }
+  .flashcard {
+    background: var(--card); border-radius: 20px; padding: 48px 40px;
+    text-align: center; border: 1px solid var(--border);
+    min-height: 280px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+    cursor: pointer; position: relative;
+    transition: box-shadow 0.2s;
+  }
+  .flashcard:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.12); }
+  .flashcard .fc-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .flashcard .fc-text { font-size: 20px; font-weight: 500; line-height: 1.5; max-width: 500px; }
+  .flashcard .fc-answer { font-size: 16px; color: var(--primary); line-height: 1.6; max-width: 500px; border-top: 1px solid var(--border); padding-top: 20px; }
+  .flashcard .fc-hint { font-size: 13px; color: var(--muted); }
+  .flashcard .fc-badge { position: absolute; top: 16px; right: 16px; }
+
+  .review-btns { display: flex; gap: 16px; margin-top: 28px; }
+  .review-btns .btn { flex: 1; padding: 14px; font-size: 16px; }
+  .review-done { text-align: center; padding: 60px 20px; }
+  .review-done .big-icon { font-size: 64px; }
+  .review-done h3 { font-size: 22px; margin: 16px 0 8px; }
+  .review-done p { color: var(--muted); }
+
+  /* STATS */
+  #stats-view .stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  .stat-card { background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); }
+  .stat-card .stat-val { font-size: 32px; font-weight: 700; color: var(--primary); }
+  .stat-card .stat-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .chart-card { background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); }
+  .chart-card h4 { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+  .hardest-list { list-style: none; }
+  .hardest-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .hardest-list li:last-child { border: none; }
+  .pct-badge { margin-left: auto; font-weight: 600; font-size: 13px; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 80px 20px; color: var(--muted); }
+  .empty .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty h3 { font-size: 18px; color: var(--text); margin-bottom: 8px; }
+
+  /* DASHBOARD */
+  .dash-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+  .recent-list { list-style: none; }
+  .recent-list li { padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 14px; cursor: pointer; }
+  .recent-list li:hover { color: var(--primary); }
+  .recent-list li:last-child { border: none; }
+  .recent-list .ri-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="logo">
+    <h1>Carnet d'Erreurs</h1>
+    <p>Medecine</p>
+  </div>
+  <nav>
+    <a onclick="showView('dashboard')" id="nav-dashboard" class="active">
+      <span class="icon">🏠</span> Tableau de bord
+    </a>
+    <a onclick="showView('errors')" id="nav-errors">
+      <span class="icon">📋</span> Mes erreurs
+    </a>
+    <a onclick="showView('review')" id="nav-review">
+      <span class="icon">🧠</span> Réviser
+    </a>
+    <a onclick="showView('stats')" id="nav-stats">
+      <span class="icon">📊</span> Statistiques
+    </a>
+  </nav>
+  <div class="subject-list">
+    <h3>Matières</h3>
+    <div id="subject-nav"></div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <div id="topbar">
+    <h2 id="page-title">Tableau de bord</h2>
+    <input type="text" id="search-input" placeholder="Rechercher..." oninput="handleSearch(this.value)" style="display:none">
+    <button class="btn btn-primary" id="btn-add" onclick="openModal()" style="display:none">+ Ajouter une erreur</button>
+  </div>
+
+  <div id="content">
+
+    <!-- DASHBOARD -->
+    <div id="view-dashboard" class="view active">
+      <div class="stat-cards" id="dash-stats" style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px;"></div>
+      <div class="dash-grid">
+        <div class="chart-card">
+          <h4>Activité récente (14 jours)</h4>
+          <canvas id="dash-chart" height="160"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>Dernières erreurs ajoutées</h4>
+          <ul class="recent-list" id="recent-list"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ERRORS LIST -->
+    <div id="view-errors" class="view">
+      <div id="errors-grid" class="cards-grid"></div>
+    </div>
+
+    <!-- REVIEW -->
+    <div id="view-review" class="view">
+      <div id="review-view">
+        <div class="review-controls">
+          <select id="review-subject" onchange="startReview()">
+            <option value="">Toutes les matières</option>
+          </select>
+          <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+          <span class="progress-label" id="progress-label"></span>
+        </div>
+        <div id="review-content"></div>
+      </div>
+    </div>
+
+    <!-- STATS -->
+    <div id="view-stats" class="view">
+      <div class="stat-cards" id="stats-cards"></div>
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h4>Erreurs par matière</h4>
+          <canvas id="subject-chart" height="220"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>Activité des 14 derniers jours</h4>
+          <canvas id="activity-chart" height="220"></canvas>
+        </div>
+        <div class="chart-card" style="grid-column:1/-1">
+          <h4>Erreurs les plus difficiles</h4>
+          <ul class="hardest-list" id="hardest-list"></ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL ADD/EDIT -->
+<div class="modal-bg hidden" id="modal-bg" onclick="closeModalBg(event)">
+  <div class="modal">
+    <h3 id="modal-title">Nouvelle erreur</h3>
+    <div class="form-group">
+      <label>Question / Erreur commise *</label>
+      <textarea id="f-question" placeholder="Quelle était la question ou l'erreur ?"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Réponse correcte / Explication *</label>
+      <textarea id="f-answer" placeholder="Quelle est la bonne réponse ?"></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Matière *</label>
+        <input id="f-subject" list="subject-datalist" placeholder="Ex: Cardiologie">
+        <datalist id="subject-datalist"></datalist>
+      </div>
+      <div class="form-group">
+        <label>Source</label>
+        <input id="f-source" placeholder="Ex: QCM Fac, ECN 2022...">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Tags (séparés par des virgules)</label>
+      <input id="f-tags" placeholder="Ex: ECG, insuffisance, traitement">
+    </div>
+    <div class="form-group">
+      <label>Difficulté</label>
+      <div class="diff-select">
+        <button class="diff-btn d1" onclick="setDiff(1)">🟢 Facile</button>
+        <button class="diff-btn d2 sel" onclick="setDiff(2)">🟡 Moyen</button>
+        <button class="diff-btn d3" onclick="setDiff(3)">🔴 Difficile</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-primary" onclick="saveError()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =================== STATE ===================
+let currentView = 'dashboard';
+let currentSubjectFilter = '';
+let currentSearch = '';
+let editingId = null;
+let currentDiff = 2;
+let reviewQueue = [];
+let reviewIdx = 0;
+let reviewFlipped = false;
+let reviewCorrect = 0;
+let charts = {};
+
+const SUBJECT_COLORS = [
+  '#1a4a7a','#2563a8','#0891b2','#0d9488','#16a34a',
+  '#65a30d','#ca8a04','#ea580c','#dc2626','#9333ea','#db2777'
+];
+
+function subjectColor(s, idx) {
+  return SUBJECT_COLORS[idx % SUBJECT_COLORS.length];
+}
+
+// =================== NAVIGATION ===================
+function showView(view) {
+  currentView = view;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  document.querySelectorAll('#sidebar nav a').forEach(a => a.classList.remove('active'));
+  document.getElementById('nav-' + view).classList.add('active');
+
+  const titles = {dashboard:'Tableau de bord', errors:'Mes erreurs', review:'Réviser', stats:'Statistiques'};
+  document.getElementById('page-title').textContent = titles[view];
+  document.getElementById('search-input').style.display = view === 'errors' ? 'block' : 'none';
+  document.getElementById('btn-add').style.display = view === 'errors' ? 'inline-block' : 'none';
+
+  if (view === 'dashboard') loadDashboard();
+  else if (view === 'errors') loadErrors();
+  else if (view === 'review') initReview();
+  else if (view === 'stats') loadStats();
+}
+
+function filterBySubject(subject) {
+  currentSubjectFilter = subject;
+  document.querySelectorAll('.subject-chip').forEach(c => {
+    c.classList.toggle('active', c.dataset.subject === subject);
+  });
+  showView('errors');
+}
+
+function handleSearch(val) {
+  currentSearch = val;
+  loadErrors();
+}
+
+// =================== SUBJECTS SIDEBAR ===================
+async function loadSubjectNav() {
+  const subjects = await api('/api/subjects');
+  const nav = document.getElementById('subject-nav');
+  nav.innerHTML = subjects.map(s =>
+    `<span class="subject-chip" data-subject="${s.subject}" onclick="filterBySubject('${s.subject}')">${s.subject} <small>(${s.count})</small></span>`
+  ).join('');
+
+  // datalist
+  const dl = document.getElementById('subject-datalist');
+  dl.innerHTML = subjects.map(s => `<option value="${s.subject}">`).join('');
+
+  // review select
+  const rs = document.getElementById('review-subject');
+  const cur = rs.value;
+  rs.innerHTML = '<option value="">Toutes les matières</option>' +
+    subjects.map(s => `<option value="${s.subject}"${s.subject===cur?' selected':''}>${s.subject}</option>`).join('');
+}
+
+// =================== API ===================
+async function api(url, method='GET', body=null) {
+  const opts = { method, headers: {'Content-Type':'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+// =================== DASHBOARD ===================
+async function loadDashboard() {
+  const [stats, errors] = await Promise.all([api('/api/stats'), api('/api/errors')]);
+
+  const pct = stats.total_reviews > 0 ? Math.round(stats.correct_reviews / stats.total_reviews * 100) : 0;
+
+  document.getElementById('dash-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-val">${stats.total}</div><div class="stat-label">Erreurs enregistrées</div></div>
+    <div class="stat-card"><div class="stat-val">${stats.reviewed}</div><div class="stat-label">Déjà révisées</div></div>
+    <div class="stat-card"><div class="stat-val">${stats.total_reviews}</div><div class="stat-label">Révisions au total</div></div>
+    <div class="stat-card"><div class="stat-val">${pct}%</div><div class="stat-label">Taux de réussite</div></div>
+  `;
+
+  // Recent activity chart
+  const labels = stats.recent_activity.map(r => r.day.slice(5));
+  const totals = stats.recent_activity.map(r => r.total);
+  const corrects = stats.recent_activity.map(r => r.correct);
+
+  if (charts.dash) charts.dash.destroy();
+  const ctx = document.getElementById('dash-chart').getContext('2d');
+  charts.dash = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Correctes', data: corrects, backgroundColor: '#16a34a88' },
+        { label: 'Incorrectes', data: totals.map((t,i) => t - corrects[i]), backgroundColor: '#dc262688' },
+      ]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+  });
+
+  // Recent errors
+  const recent = errors.slice(0, 6);
+  document.getElementById('recent-list').innerHTML = recent.length ? recent.map(e => `
+    <li onclick="showView('errors')">
+      <div>${e.question.length > 60 ? e.question.slice(0,60)+'…' : e.question}</div>
+      <div class="ri-sub">${e.subject} · ${e.created_at.slice(0,10)}</div>
+    </li>
+  `).join('') : '<li style="color:var(--muted)">Aucune erreur enregistrée</li>';
+}
+
+// =================== ERRORS LIST ===================
+async function loadErrors() {
+  let url = '/api/errors?';
+  if (currentSubjectFilter) url += `subject=${encodeURIComponent(currentSubjectFilter)}&`;
+  if (currentSearch) url += `search=${encodeURIComponent(currentSearch)}&`;
+  const errors = await api(url);
+
+  const grid = document.getElementById('errors-grid');
+  if (!errors.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="icon">📝</div><h3>Aucune erreur trouvée</h3><p>Clique sur "Ajouter une erreur" pour commencer</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = errors.map(e => renderCard(e)).join('');
+}
+
+function renderCard(e) {
+  const tags = e.tags ? e.tags.split(',').filter(t=>t.trim()).map(t=>`<span class="tag">${t.trim()}</span>`).join('') : '';
+  const diffColor = ['','var(--success)','var(--warn)','var(--danger)'][e.difficulty] || 'var(--muted)';
+  const pct = e.review_count > 0 ? Math.round(e.correct_count / e.review_count * 100) : null;
+  const pctStr = pct !== null ? `${pct}% (${e.review_count}x)` : 'Jamais révisée';
+
+  return `
+  <div class="error-card">
+    <div class="card-header">
+      <span class="subject-badge" style="background:${subjectColor(e.subject,0)}22;color:${subjectColor(e.subject,0)}">${e.subject}</span>
+      <div class="card-actions">
+        <button class="icon-btn" onclick="openModal(${e.id})" title="Modifier">✏️</button>
+        <button class="icon-btn" onclick="deleteError(${e.id})" title="Supprimer">🗑️</button>
+      </div>
+    </div>
+    <div class="card-question">${escHtml(e.question)}</div>
+    <div class="card-answer">${escHtml(e.answer)}</div>
+    <div class="card-footer">
+      ${tags}
+      <span class="card-meta">
+        <span class="diff-dot" style="background:${diffColor}"></span>
+        ${pctStr}
+      </span>
+    </div>
+  </div>`;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// =================== MODAL ===================
+function openModal(id=null) {
+  editingId = id;
+  document.getElementById('modal-title').textContent = id ? 'Modifier l\'erreur' : 'Nouvelle erreur';
+  document.getElementById('modal-bg').classList.remove('hidden');
+
+  if (id) {
+    api(`/api/errors/${id}`).then(e => {
+      document.getElementById('f-question').value = e.question;
+      document.getElementById('f-answer').value = e.answer;
+      document.getElementById('f-subject').value = e.subject;
+      document.getElementById('f-source').value = e.source || '';
+      document.getElementById('f-tags').value = e.tags || '';
+      setDiff(e.difficulty || 2);
+    });
+  } else {
+    document.getElementById('f-question').value = '';
+    document.getElementById('f-answer').value = '';
+    document.getElementById('f-subject').value = '';
+    document.getElementById('f-source').value = '';
+    document.getElementById('f-tags').value = '';
+    setDiff(2);
+  }
+}
+
+function closeModal() { document.getElementById('modal-bg').classList.add('hidden'); }
+function closeModalBg(e) { if (e.target.id === 'modal-bg') closeModal(); }
+
+function setDiff(n) {
+  currentDiff = n;
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('sel'));
+  document.querySelector(`.diff-btn.d${n}`).classList.add('sel');
+}
+
+async function saveError() {
+  const question = document.getElementById('f-question').value.trim();
+  const answer = document.getElementById('f-answer').value.trim();
+  const subject = document.getElementById('f-subject').value.trim();
+  if (!question || !answer || !subject) { alert('Question, réponse et matière sont obligatoires.'); return; }
+
+  const body = {
+    question, answer, subject,
+    source: document.getElementById('f-source').value.trim(),
+    tags: document.getElementById('f-tags').value.trim(),
+    difficulty: currentDiff,
+  };
+
+  if (editingId) {
+    await api(`/api/errors/${editingId}`, 'PUT', body);
+  } else {
+    await api('/api/errors', 'POST', body);
+  }
+
+  closeModal();
+  await loadSubjectNav();
+  loadErrors();
+}
+
+async function deleteError(id) {
+  if (!confirm('Supprimer cette erreur ?')) return;
+  await api(`/api/errors/${id}`, 'DELETE');
+  await loadSubjectNav();
+  loadErrors();
+}
+
+// =================== REVIEW / FLASHCARDS ===================
+async function initReview() {
+  await loadSubjectNav();
+  startReview();
+}
+
+async function startReview() {
+  const subject = document.getElementById('review-subject').value;
+  let url = '/api/review/session?limit=30';
+  if (subject) url += `&subject=${encodeURIComponent(subject)}`;
+  reviewQueue = await api(url);
+  reviewIdx = 0;
+  reviewCorrect = 0;
+  reviewFlipped = false;
+  showCard();
+}
+
+function showCard() {
+  const total = reviewQueue.length;
+  const content = document.getElementById('review-content');
+
+  if (!total) {
+    content.innerHTML = `<div class="review-done"><div class="big-icon">📭</div><h3>Aucune erreur à réviser</h3><p>Ajoute des erreurs d'abord !</p><br><button class="btn btn-primary" onclick="showView('errors')">Ajouter des erreurs</button></div>`;
+    document.getElementById('progress-bar').style.width = '0%';
+    document.getElementById('progress-label').textContent = '';
+    return;
+  }
+
+  if (reviewIdx >= total) {
+    const pct = Math.round(reviewCorrect / total * 100);
+    content.innerHTML = `
+      <div class="review-done">
+        <div class="big-icon">${pct >= 80 ? '🎉' : pct >= 50 ? '💪' : '📚'}</div>
+        <h3>Session terminée !</h3>
+        <p>${reviewCorrect} / ${total} correctes (${pct}%)</p>
+        <br>
+        <button class="btn btn-primary" onclick="startReview()">Recommencer</button>
+      </div>`;
+    document.getElementById('progress-bar').style.width = '100%';
+    document.getElementById('progress-label').textContent = `${total}/${total}`;
+    return;
+  }
+
+  const pct = Math.round(reviewIdx / total * 100);
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = `${reviewIdx}/${total}`;
+
+  const e = reviewQueue[reviewIdx];
+  reviewFlipped = false;
+
+  const diffLabel = ['','🟢','🟡','🔴'][e.difficulty] || '';
+  const tags = e.tags ? e.tags.split(',').filter(t=>t.trim()).slice(0,3).map(t=>`<span class="tag">${t.trim()}</span>`).join(' ') : '';
+
+  content.innerHTML = `
+    <div class="flashcard" onclick="flipCard()">
+      <span class="fc-label">QUESTION · ${escHtml(e.subject)}</span>
+      <div class="fc-text">${escHtml(e.question)}</div>
+      <div class="fc-hint">Clique pour voir la réponse</div>
+      <span class="fc-badge">${diffLabel}</span>
+    </div>
+    <div class="review-btns" style="display:none" id="review-answer-btns">
+      <button class="btn btn-danger" onclick="recordReview(false)">✗ Incorrect</button>
+      <button class="btn btn-success" onclick="recordReview(true)">✓ Correct</button>
+    </div>
+  `;
+}
+
+function flipCard() {
+  if (reviewFlipped) return;
+  reviewFlipped = true;
+  const e = reviewQueue[reviewIdx];
+  const tags = e.tags ? e.tags.split(',').filter(t=>t.trim()).slice(0,3).map(t=>`<span class="tag">${t.trim()}</span>`).join(' ') : '';
+
+  const card = document.querySelector('.flashcard');
+  card.style.cursor = 'default';
+  card.innerHTML = `
+    <span class="fc-label">RÉPONSE CORRECTE</span>
+    <div class="fc-text">${escHtml(e.question)}</div>
+    <div class="fc-answer">${escHtml(e.answer)}</div>
+    ${tags ? `<div>${tags}</div>` : ''}
+  `;
+  document.getElementById('review-answer-btns').style.display = 'flex';
+}
+
+async function recordReview(correct) {
+  const e = reviewQueue[reviewIdx];
+  await api(`/api/errors/${e.id}/review`, 'POST', { correct });
+  if (correct) reviewCorrect++;
+  reviewIdx++;
+  showCard();
+}
+
+// =================== STATS ===================
+async function loadStats() {
+  const stats = await api('/api/stats');
+
+  const pct = stats.total_reviews > 0 ? Math.round(stats.correct_reviews / stats.total_reviews * 100) : 0;
+  document.getElementById('stats-cards').innerHTML = `
+    <div class="stat-card"><div class="stat-val">${stats.total}</div><div class="stat-label">Erreurs enregistrées</div></div>
+    <div class="stat-card"><div class="stat-val">${stats.reviewed}</div><div class="stat-label">Erreurs révisées</div></div>
+    <div class="stat-card"><div class="stat-val">${stats.total_reviews}</div><div class="stat-label">Révisions au total</div></div>
+    <div class="stat-card"><div class="stat-val">${pct}%</div><div class="stat-label">Taux de réussite global</div></div>
+  `;
+
+  // Subject chart
+  if (charts.subject) charts.subject.destroy();
+  const ctx1 = document.getElementById('subject-chart').getContext('2d');
+  charts.subject = new Chart(ctx1, {
+    type: 'doughnut',
+    data: {
+      labels: stats.by_subject.map(s => s.subject),
+      datasets: [{ data: stats.by_subject.map(s => s.count), backgroundColor: SUBJECT_COLORS }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+  });
+
+  // Activity chart
+  if (charts.activity) charts.activity.destroy();
+  const ctx2 = document.getElementById('activity-chart').getContext('2d');
+  const labels = stats.recent_activity.map(r => r.day.slice(5));
+  const totals = stats.recent_activity.map(r => r.total);
+  const corrects = stats.recent_activity.map(r => r.correct);
+  charts.activity = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Correctes', data: corrects, backgroundColor: '#16a34a88' },
+        { label: 'Incorrectes', data: totals.map((t,i) => t - corrects[i]), backgroundColor: '#dc262688' },
+      ]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+  });
+
+  // Hardest
+  document.getElementById('hardest-list').innerHTML = stats.hardest.length ? stats.hardest.map(e => {
+    const pct = Math.round(e.success_rate * 100);
+    const color = pct < 40 ? 'var(--danger)' : pct < 70 ? 'var(--warn)' : 'var(--success)';
+    return `<li>
+      <div>
+        <div style="font-weight:500">${escHtml(e.question.slice(0,70))}${e.question.length>70?'…':''}</div>
+        <div style="font-size:12px;color:var(--muted)">${e.subject} · ${e.review_count} révision(s)</div>
+      </div>
+      <span class="pct-badge" style="color:${color}">${pct}%</span>
+    </li>`;
+  }).join('') : '<li style="color:var(--muted)">Révise des erreurs pour voir les statistiques</li>';
+}
+
+// =================== INIT ===================
+async function init() {
+  await loadSubjectNav();
+  loadDashboard();
+}
+
+init();
+</script>
+</body>
+</html>

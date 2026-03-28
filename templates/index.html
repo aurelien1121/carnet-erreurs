@@ -3,254 +3,1024 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Carnet d'Erreurs - Médecine</title>
+<title>Carnet d'Erreurs · Médecine</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
-  :root {
-    --primary: #1a4a7a;
-    --primary-light: #2563a8;
-    --accent: #e8f0fe;
-    --success: #16a34a;
-    --danger: #dc2626;
-    --warn: #d97706;
-    --bg: #f0f4f8;
-    --card: #ffffff;
-    --text: #1e293b;
-    --muted: #64748b;
-    --border: #e2e8f0;
-    --sidebar-w: 220px;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+/* ============================================================
+   VARIABLES & RESET
+============================================================ */
+:root {
+  --bg: #0a0e1a;
+  --surface: #111827;
+  --surface2: #1a2235;
+  --surface3: #232f45;
+  --border: rgba(255,255,255,0.07);
+  --border-hover: rgba(255,255,255,0.14);
+  --text: #f1f5f9;
+  --muted: #64748b;
+  --muted2: #94a3b8;
+  --accent: #22c55e;
+  --accent2: #4ade80;
+  --accent-glow: rgba(34,197,94,0.25);
+  --success: #10b981;
+  --success-glow: rgba(16,185,129,0.2);
+  --danger: #f43f5e;
+  --danger-glow: rgba(244,63,94,0.2);
+  --warn: #f59e0b;
+  --warn-glow: rgba(245,158,11,0.2);
+  --sidebar-w: 240px;
+  --radius: 16px;
+  --radius-sm: 10px;
+}
 
-  /* SIDEBAR */
-  #sidebar {
-    width: var(--sidebar-w); background: var(--primary); color: white;
-    display: flex; flex-direction: column; flex-shrink: 0;
-  }
-  #sidebar .logo { padding: 24px 20px 16px; }
-  #sidebar .logo h1 { font-size: 15px; font-weight: 700; line-height: 1.3; }
-  #sidebar .logo p { font-size: 11px; opacity: 0.6; margin-top: 2px; }
-  #sidebar nav { flex: 1; padding: 8px 0; }
-  #sidebar nav a {
-    display: flex; align-items: center; gap: 10px;
-    padding: 11px 20px; color: rgba(255,255,255,0.75);
-    text-decoration: none; font-size: 14px; cursor: pointer;
-    transition: all 0.15s; border-left: 3px solid transparent;
-  }
-  #sidebar nav a:hover { background: rgba(255,255,255,0.08); color: white; }
-  #sidebar nav a.active { background: rgba(255,255,255,0.12); color: white; border-left-color: #60a5fa; }
-  #sidebar nav a .icon { font-size: 18px; width: 22px; text-align: center; }
-  #sidebar .subject-list { padding: 0 0 12px; }
-  #sidebar .subject-list h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.45; padding: 10px 20px 6px; }
-  #sidebar .subject-chip {
-    display: block; padding: 7px 20px; font-size: 13px;
-    color: rgba(255,255,255,0.65); cursor: pointer; border-left: 3px solid transparent;
-    transition: all 0.15s;
-  }
-  #sidebar .subject-chip:hover { color: white; background: rgba(255,255,255,0.07); }
-  #sidebar .subject-chip.active { color: white; border-left-color: #60a5fa; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-  /* MAIN */
-  #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-  #topbar {
-    background: var(--card); border-bottom: 1px solid var(--border);
-    padding: 14px 28px; display: flex; align-items: center; gap: 12px;
-  }
-  #topbar h2 { font-size: 17px; font-weight: 600; flex: 1; }
-  #search-input {
-    padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px;
-    font-size: 14px; width: 220px; background: var(--bg);
-  }
-  #search-input:focus { outline: none; border-color: var(--primary-light); }
-  .btn {
-    padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 500;
-    border: none; cursor: pointer; transition: all 0.15s;
-  }
-  .btn-primary { background: var(--primary); color: white; }
-  .btn-primary:hover { background: var(--primary-light); }
-  .btn-success { background: var(--success); color: white; }
-  .btn-success:hover { opacity: 0.9; }
-  .btn-danger { background: var(--danger); color: white; }
-  .btn-danger:hover { opacity: 0.9; }
-  .btn-outline { background: white; color: var(--primary); border: 1px solid var(--border); }
-  .btn-outline:hover { background: var(--accent); }
-  .btn-sm { padding: 5px 12px; font-size: 13px; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
 
-  #content { flex: 1; overflow-y: auto; padding: 24px 28px; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 
-  /* VIEWS */
-  .view { display: none; }
-  .view.active { display: block; }
+/* ============================================================
+   SIDEBAR
+============================================================ */
+#sidebar {
+  width: var(--sidebar-w);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  z-index: 10;
+  position: relative;
+}
 
-  /* CARDS GRID */
-  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-  .error-card {
-    background: var(--card); border-radius: 12px; padding: 18px;
-    border: 1px solid var(--border); transition: box-shadow 0.15s;
-  }
-  .error-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
-  .card-header { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
-  .subject-badge {
-    padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.5px; flex-shrink: 0;
-  }
-  .card-actions { margin-left: auto; display: flex; gap: 6px; }
-  .icon-btn { background: none; border: none; cursor: pointer; font-size: 16px; padding: 2px 4px; opacity: 0.5; transition: opacity 0.1s; }
-  .icon-btn:hover { opacity: 1; }
-  .card-question { font-size: 14px; font-weight: 500; line-height: 1.5; margin-bottom: 8px; }
-  .card-answer { font-size: 13px; color: var(--muted); line-height: 1.5; border-top: 1px solid var(--border); padding-top: 8px; }
-  .card-footer { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-  .tag { background: var(--accent); color: var(--primary); padding: 2px 8px; border-radius: 10px; font-size: 11px; }
-  .card-meta { margin-left: auto; font-size: 11px; color: var(--muted); }
-  .diff-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+#sidebar::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0.6;
+}
 
-  /* MODAL */
-  .modal-bg {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
-    display: flex; align-items: center; justify-content: center;
-    z-index: 100; padding: 20px;
-  }
-  .modal-bg.hidden { display: none; }
-  .modal {
-    background: white; border-radius: 16px; padding: 28px;
-    width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
-  }
-  .modal h3 { font-size: 18px; margin-bottom: 20px; }
-  .form-group { margin-bottom: 16px; }
-  .form-group label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--muted); }
-  .form-group input, .form-group textarea, .form-group select {
-    width: 100%; padding: 10px 12px; border: 1px solid var(--border);
-    border-radius: 8px; font-size: 14px; font-family: inherit;
-  }
-  .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
-    outline: none; border-color: var(--primary-light);
-  }
-  .form-group textarea { resize: vertical; min-height: 90px; }
-  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
-  .diff-select { display: flex; gap: 8px; }
-  .diff-btn {
-    flex: 1; padding: 8px; border: 2px solid var(--border); border-radius: 8px;
-    background: white; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.15s;
-  }
-  .diff-btn.d1.sel { border-color: var(--success); background: #dcfce7; color: var(--success); }
-  .diff-btn.d2.sel { border-color: var(--warn); background: #fef3c7; color: var(--warn); }
-  .diff-btn.d3.sel { border-color: var(--danger); background: #fee2e2; color: var(--danger); }
+.logo {
+  padding: 28px 22px 20px;
+  border-bottom: 1px solid var(--border);
+}
 
-  /* FLASHCARD */
-  #review-view { max-width: 680px; margin: 0 auto; }
-  .review-controls { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
-  .review-controls select { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
-  .progress-bar-wrap { background: var(--border); border-radius: 99px; height: 6px; flex: 1; }
-  .progress-bar { background: var(--primary); height: 100%; border-radius: 99px; transition: width 0.3s; }
-  .progress-label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.logo-icon {
+  width: 38px; height: 38px;
+  background: linear-gradient(135deg, var(--accent), #16a34a);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  margin-bottom: 12px;
+  box-shadow: 0 0 20px var(--accent-glow);
+}
 
-  .flashcard-wrap { perspective: 1000px; margin: 0 auto; }
-  .flashcard {
-    background: var(--card); border-radius: 20px; padding: 48px 40px;
-    text-align: center; border: 1px solid var(--border);
-    min-height: 280px; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 16px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.08);
-    cursor: pointer; position: relative;
-    transition: box-shadow 0.2s;
-  }
-  .flashcard:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.12); }
-  .flashcard .fc-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
-  .flashcard .fc-text { font-size: 20px; font-weight: 500; line-height: 1.5; max-width: 500px; }
-  .flashcard .fc-answer { font-size: 16px; color: var(--primary); line-height: 1.6; max-width: 500px; border-top: 1px solid var(--border); padding-top: 20px; }
-  .flashcard .fc-hint { font-size: 13px; color: var(--muted); }
-  .flashcard .fc-badge { position: absolute; top: 16px; right: 16px; }
+.logo h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+.logo p { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-  .review-btns { display: flex; gap: 16px; margin-top: 28px; }
-  .review-btns .btn { flex: 1; padding: 14px; font-size: 16px; }
-  .review-done { text-align: center; padding: 60px 20px; }
-  .review-done .big-icon { font-size: 64px; }
-  .review-done h3 { font-size: 22px; margin: 16px 0 8px; }
-  .review-done p { color: var(--muted); }
+#sidebar nav {
+  padding: 12px 10px;
+  flex: 1;
+}
 
-  /* STATS */
-  #stats-view .stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
-  .stat-card { background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); }
-  .stat-card .stat-val { font-size: 32px; font-weight: 700; color: var(--primary); }
-  .stat-card .stat-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
-  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .chart-card { background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); }
-  .chart-card h4 { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
-  .hardest-list { list-style: none; }
-  .hardest-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
-  .hardest-list li:last-child { border: none; }
-  .pct-badge { margin-left: auto; font-weight: 600; font-size: 13px; }
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--muted2);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 2px;
+  position: relative;
+  overflow: hidden;
+  text-decoration: none;
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+}
 
-  /* EMPTY STATE */
-  .empty { text-align: center; padding: 80px 20px; color: var(--muted); }
-  .empty .icon { font-size: 48px; margin-bottom: 12px; }
-  .empty h3 { font-size: 18px; color: var(--text); margin-bottom: 8px; }
+.nav-link::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--accent), #16a34a);
+  opacity: 0;
+  transition: opacity 0.2s;
+  border-radius: var(--radius-sm);
+}
 
-  /* DASHBOARD */
-  .dash-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
-  .recent-list { list-style: none; }
-  .recent-list li { padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 14px; cursor: pointer; }
-  .recent-list li:hover { color: var(--primary); }
-  .recent-list li:last-child { border: none; }
-  .recent-list .ri-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.nav-link:hover { color: var(--text); background: var(--surface2); }
+.nav-link.active { color: white; background: var(--surface2); }
+.nav-link.active::before { opacity: 0.12; }
+.nav-link.active .nav-icon { color: var(--accent2); }
+
+.nav-icon { font-size: 17px; width: 20px; text-align: center; position: relative; z-index: 1; }
+.nav-label { position: relative; z-index: 1; }
+.nav-count {
+  margin-left: auto;
+  background: var(--surface3);
+  color: var(--muted2);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  position: relative; z-index: 1;
+}
+.nav-link.active .nav-count { background: var(--accent-glow); color: var(--accent2); }
+
+.sidebar-section {
+  padding: 8px 10px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-section h3 {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--muted);
+  padding: 10px 12px 6px;
+}
+
+.subject-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--muted2);
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 1px;
+}
+
+.subject-chip:hover { background: var(--surface2); color: var(--text); }
+.subject-chip.active { background: var(--surface2); color: var(--text); }
+
+.subject-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.subject-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ============================================================
+   MAIN
+============================================================ */
+#main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* ============================================================
+   TOPBAR
+============================================================ */
+#topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 28px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#page-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  flex: 1;
+}
+
+.search-wrap {
+  position: relative;
+  display: none;
+}
+
+.search-wrap .search-icon {
+  position: absolute;
+  left: 12px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+#search-input {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 9px 14px 9px 36px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  width: 240px;
+  transition: all 0.2s;
+  outline: none;
+}
+
+#search-input:focus {
+  border-color: var(--accent);
+  background: var(--surface3);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+#search-input::placeholder { color: var(--muted); }
+
+/* ============================================================
+   BUTTONS
+============================================================ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+  outline: none;
+  white-space: nowrap;
+}
+
+.btn:active { transform: scale(0.97); }
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), #16a34a);
+  color: white;
+  box-shadow: 0 4px 15px var(--accent-glow);
+}
+
+.btn-primary:hover {
+  box-shadow: 0 6px 25px rgba(99,102,241,0.45);
+  transform: translateY(-1px);
+}
+
+.btn-success {
+  background: linear-gradient(135deg, var(--success), #059669);
+  color: white;
+  box-shadow: 0 4px 15px var(--success-glow);
+}
+
+.btn-success:hover { box-shadow: 0 6px 25px rgba(16,185,129,0.4); transform: translateY(-1px); }
+
+.btn-danger {
+  background: linear-gradient(135deg, var(--danger), #e11d48);
+  color: white;
+  box-shadow: 0 4px 15px var(--danger-glow);
+}
+
+.btn-danger:hover { box-shadow: 0 6px 25px rgba(244,63,94,0.4); transform: translateY(-1px); }
+
+.btn-ghost {
+  background: var(--surface2);
+  color: var(--muted2);
+  border: 1px solid var(--border);
+}
+
+.btn-ghost:hover { background: var(--surface3); color: var(--text); border-color: var(--border-hover); }
+
+.btn-icon {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 15px;
+  padding: 5px;
+  border-radius: 6px;
+  transition: all 0.2s;
+  line-height: 1;
+}
+
+.btn-icon:hover { color: var(--text); background: var(--surface3); }
+
+/* ============================================================
+   CONTENT & VIEWS
+============================================================ */
+#content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px;
+}
+
+.view { display: none; animation: fadeSlide 0.3s ease; }
+.view.active { display: block; }
+
+@keyframes fadeSlide {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ============================================================
+   STAT CARDS
+============================================================ */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.stat-card:hover { border-color: var(--border-hover); transform: translateY(-2px); }
+
+.stat-card::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), #16a34a);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.stat-card:hover::after { opacity: 1; }
+
+.stat-icon {
+  font-size: 22px;
+  margin-bottom: 12px;
+  display: block;
+}
+
+.stat-val {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  background: linear-gradient(135deg, var(--text), var(--muted2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.stat-label { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+
+/* ============================================================
+   CHARTS
+============================================================ */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+  transition: border-color 0.2s;
+}
+
+.chart-card:hover { border-color: var(--border-hover); }
+.chart-card h4 { font-size: 14px; font-weight: 600; margin-bottom: 18px; color: var(--muted2); }
+
+/* ============================================================
+   ERROR CARDS
+============================================================ */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 18px;
+}
+
+.error-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  transition: all 0.25s;
+  position: relative;
+  overflow: hidden;
+  animation: cardIn 0.35s ease both;
+}
+
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.error-card:hover {
+  border-color: var(--border-hover);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+}
+
+.error-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px; height: 100%;
+  background: linear-gradient(180deg, var(--accent), #16a34a);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.error-card:hover::before { opacity: 1; }
+
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.subject-badge {
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.diff-pill {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+
+.card-actions { margin-left: auto; display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s; }
+.error-card:hover .card-actions { opacity: 1; }
+
+.card-question {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  margin-bottom: 10px;
+  color: var(--text);
+}
+
+.card-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 12px 0;
+}
+
+.card-answer {
+  font-size: 13.5px;
+  color: var(--muted2);
+  line-height: 1.6;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.tag {
+  background: var(--surface3);
+  color: var(--muted2);
+  border: 1px solid var(--border);
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+  transition: all 0.2s;
+}
+
+.tag:hover { border-color: var(--accent); color: var(--accent2); }
+
+.card-meta { margin-left: auto; font-size: 11px; color: var(--muted); }
+
+.success-rate {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+
+/* ============================================================
+   MODAL
+============================================================ */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+  opacity: 0;
+  animation: fadeIn 0.2s ease forwards;
+}
+
+.modal-bg.hidden { display: none; }
+
+@keyframes fadeIn {
+  to { opacity: 1; }
+}
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border-hover);
+  border-radius: 20px;
+  padding: 30px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+  animation: modalIn 0.3s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+
+@keyframes modalIn {
+  from { transform: scale(0.92) translateY(20px); opacity: 0; }
+  to   { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.modal-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.modal-header h3 { font-size: 18px; font-weight: 700; }
+
+.form-group { margin-bottom: 18px; }
+
+.form-group label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted2);
+  margin-bottom: 7px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.form-group input,
+.form-group textarea,
+.form-group select {
+  width: 100%;
+  padding: 11px 14px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.form-group input:focus,
+.form-group textarea:focus,
+.form-group select:focus {
+  border-color: var(--accent);
+  background: var(--surface3);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.form-group input::placeholder,
+.form-group textarea::placeholder { color: var(--muted); }
+
+.form-group textarea { resize: vertical; min-height: 96px; }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+.diff-select { display: flex; gap: 8px; }
+
+.diff-btn {
+  flex: 1;
+  padding: 10px;
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: inherit;
+}
+
+.diff-btn:hover { background: var(--surface3); }
+.diff-btn.d1.sel { border-color: var(--success); color: var(--success); background: var(--success-glow); }
+.diff-btn.d2.sel { border-color: var(--warn); color: var(--warn); background: var(--warn-glow); }
+.diff-btn.d3.sel { border-color: var(--danger); color: var(--danger); background: var(--danger-glow); }
+
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+
+/* ============================================================
+   FLASHCARD
+============================================================ */
+#view-review { max-width: 700px; margin: 0 auto; }
+
+.review-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 32px;
+}
+
+.review-header select {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.review-header select:focus { border-color: var(--accent); }
+
+.progress-wrap { flex: 1; }
+
+.progress-track {
+  background: var(--surface2);
+  border-radius: 99px;
+  height: 6px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), #16a34a);
+  border-radius: 99px;
+  transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.progress-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+  text-align: right;
+}
+
+/* 3D Flip card */
+.fc-scene {
+  perspective: 1200px;
+  margin-bottom: 28px;
+}
+
+.fc-card {
+  position: relative;
+  width: 100%;
+  min-height: 320px;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.4,0,0.2,1);
+  cursor: pointer;
+}
+
+.fc-card.flipped { transform: rotateY(180deg); cursor: default; }
+
+.fc-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 20px;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+
+.fc-front {
+  background: var(--surface);
+}
+
+.fc-back {
+  background: var(--surface2);
+  transform: rotateY(180deg);
+  border-color: var(--accent);
+  box-shadow: 0 0 40px var(--accent-glow);
+}
+
+.fc-tag {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--muted);
+  margin-bottom: 20px;
+}
+
+.fc-question {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text);
+  max-width: 520px;
+}
+
+.fc-answer {
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--accent2);
+  max-width: 520px;
+}
+
+.fc-hint {
+  position: absolute;
+  bottom: 18px;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.fc-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fc-front:hover .fc-ripple::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 100%, var(--accent-glow), transparent 70%);
+  animation: pulseGlow 2s ease infinite;
+}
+
+@keyframes pulseGlow {
+  0%,100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+.review-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  display: none;
+}
+
+.review-btns .btn {
+  justify-content: center;
+  padding: 16px;
+  font-size: 16px;
+  border-radius: var(--radius);
+}
+
+.review-done {
+  text-align: center;
+  padding: 60px 20px;
+  animation: fadeSlide 0.4s ease;
+}
+
+.review-done .big-emoji {
+  font-size: 72px;
+  margin-bottom: 20px;
+  display: block;
+  animation: bounceIn 0.6s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+@keyframes bounceIn {
+  from { transform: scale(0.3); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+.review-done h3 { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+.review-done p { color: var(--muted2); font-size: 16px; }
+.review-done .score { font-size: 48px; font-weight: 900; background: linear-gradient(135deg, var(--accent), #16a34a); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin: 16px 0; }
+
+/* ============================================================
+   HARDEST LIST
+============================================================ */
+.hardest-list { list-style: none; }
+
+.hardest-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+  transition: padding-left 0.2s;
+}
+
+.hardest-list li:last-child { border: none; }
+.hardest-list li:hover { padding-left: 6px; }
+
+.hardest-rank {
+  width: 26px; height: 26px;
+  border-radius: 8px;
+  background: var(--surface3);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.hardest-text { flex: 1; }
+.hardest-text strong { font-size: 13.5px; display: block; }
+.hardest-text span { font-size: 12px; color: var(--muted); }
+
+.pct-ring {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* ============================================================
+   DASHBOARD RECENT
+============================================================ */
+.recent-list { list-style: none; }
+
+.recent-list li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: all 0.2s;
+  border-radius: 6px;
+}
+
+.recent-list li:hover { padding-left: 8px; color: var(--accent2); }
+.recent-list li:last-child { border: none; }
+.recent-list .ri-q { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-list .ri-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+
+/* ============================================================
+   EMPTY STATE
+============================================================ */
+.empty {
+  text-align: center;
+  padding: 80px 20px;
+  color: var(--muted);
+  animation: fadeSlide 0.3s ease;
+}
+
+.empty .empty-icon {
+  font-size: 52px;
+  margin-bottom: 16px;
+  display: block;
+  filter: grayscale(0.3);
+}
+
+.empty h3 { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.empty p { font-size: 14px; margin-bottom: 20px; }
+
+/* ============================================================
+   TOAST
+============================================================ */
+#toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.toast {
+  background: var(--surface2);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-sm);
+  padding: 12px 18px;
+  font-size: 14px;
+  color: var(--text);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  animation: toastIn 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 240px;
+}
+
+@keyframes toastIn {
+  from { transform: translateX(40px); opacity: 0; }
+  to   { transform: translateX(0); opacity: 1; }
+}
+
+.toast.out { animation: toastOut 0.25s ease forwards; }
+
+@keyframes toastOut {
+  to { transform: translateX(40px); opacity: 0; }
+}
+
+/* ============================================================
+   COUNTER ANIMATION
+============================================================ */
+.count-up { display: inline-block; }
+
+/* ============================================================
+   LOADING SKELETON
+============================================================ */
+.skeleton {
+  background: linear-gradient(90deg, var(--surface2) 25%, var(--surface3) 50%, var(--surface2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 8px;
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
 </style>
 </head>
 <body>
 
 <!-- SIDEBAR -->
-<div id="sidebar">
+<aside id="sidebar">
   <div class="logo">
+    <div class="logo-icon">🩺</div>
     <h1>Carnet d'Erreurs</h1>
-    <p>Medecine</p>
+    <p>Médecine · Révision active</p>
   </div>
+
   <nav>
-    <a onclick="showView('dashboard')" id="nav-dashboard" class="active">
-      <span class="icon">🏠</span> Tableau de bord
-    </a>
-    <a onclick="showView('errors')" id="nav-errors">
-      <span class="icon">📋</span> Mes erreurs
-    </a>
-    <a onclick="showView('review')" id="nav-review">
-      <span class="icon">🧠</span> Réviser
-    </a>
-    <a onclick="showView('stats')" id="nav-stats">
-      <span class="icon">📊</span> Statistiques
-    </a>
+    <button class="nav-link active" id="nav-dashboard" onclick="showView('dashboard')">
+      <span class="nav-icon">⬡</span>
+      <span class="nav-label">Tableau de bord</span>
+    </button>
+    <button class="nav-link" id="nav-errors" onclick="showView('errors')">
+      <span class="nav-icon">◈</span>
+      <span class="nav-label">Mes erreurs</span>
+      <span class="nav-count" id="nc-errors">0</span>
+    </button>
+    <button class="nav-link" id="nav-review" onclick="showView('review')">
+      <span class="nav-icon">◎</span>
+      <span class="nav-label">Réviser</span>
+    </button>
+    <button class="nav-link" id="nav-stats" onclick="showView('stats')">
+      <span class="nav-icon">◉</span>
+      <span class="nav-label">Statistiques</span>
+    </button>
   </nav>
-  <div class="subject-list">
+
+  <div class="sidebar-section">
     <h3>Matières</h3>
     <div id="subject-nav"></div>
   </div>
-</div>
+</aside>
 
 <!-- MAIN -->
 <div id="main">
-  <div id="topbar">
+  <header id="topbar">
     <h2 id="page-title">Tableau de bord</h2>
-    <input type="text" id="search-input" placeholder="Rechercher..." oninput="handleSearch(this.value)" style="display:none">
-    <button class="btn btn-primary" id="btn-add" onclick="openModal()" style="display:none">+ Ajouter une erreur</button>
-  </div>
+    <div class="search-wrap" id="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="search-input" placeholder="Rechercher une erreur…" oninput="handleSearch(this.value)">
+    </div>
+    <button class="btn btn-primary" id="btn-add" onclick="openModal()" style="display:none">
+      <span>+</span> Nouvelle erreur
+    </button>
+  </header>
 
   <div id="content">
 
     <!-- DASHBOARD -->
     <div id="view-dashboard" class="view active">
-      <div class="stat-cards" id="dash-stats" style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px;"></div>
-      <div class="dash-grid">
+      <div class="stat-grid" id="dash-stats"></div>
+      <div class="charts-grid">
         <div class="chart-card">
-          <h4>Activité récente (14 jours)</h4>
-          <canvas id="dash-chart" height="160"></canvas>
+          <h4>Activité · 14 derniers jours</h4>
+          <canvas id="dash-chart" height="180"></canvas>
         </div>
         <div class="chart-card">
-          <h4>Dernières erreurs ajoutées</h4>
+          <h4>Dernières erreurs</h4>
           <ul class="recent-list" id="recent-list"></ul>
         </div>
       </div>
     </div>
 
-    <!-- ERRORS LIST -->
+    <!-- ERRORS -->
     <div id="view-errors" class="view">
       <div id="errors-grid" class="cards-grid"></div>
     </div>
@@ -258,28 +1028,37 @@
     <!-- REVIEW -->
     <div id="view-review" class="view">
       <div id="review-view">
-        <div class="review-controls">
+        <div class="review-header">
           <select id="review-subject" onchange="startReview()">
             <option value="">Toutes les matières</option>
           </select>
-          <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
-          <span class="progress-label" id="progress-label"></span>
+          <div class="progress-wrap">
+            <div class="progress-track">
+              <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+            </div>
+            <div class="progress-label" id="progress-label"></div>
+          </div>
+          <button class="btn btn-ghost" onclick="startReview()">↺ Relancer</button>
         </div>
         <div id="review-content"></div>
+        <div class="review-btns" id="review-btns">
+          <button class="btn btn-danger" onclick="recordReview(false)">✕ &nbsp;Incorrect</button>
+          <button class="btn btn-success" onclick="recordReview(true)">✓ &nbsp;Correct</button>
+        </div>
       </div>
     </div>
 
     <!-- STATS -->
     <div id="view-stats" class="view">
-      <div class="stat-cards" id="stats-cards"></div>
+      <div class="stat-grid" id="stats-cards"></div>
       <div class="charts-grid">
         <div class="chart-card">
-          <h4>Erreurs par matière</h4>
-          <canvas id="subject-chart" height="220"></canvas>
+          <h4>Répartition par matière</h4>
+          <canvas id="subject-chart" height="230"></canvas>
         </div>
         <div class="chart-card">
-          <h4>Activité des 14 derniers jours</h4>
-          <canvas id="activity-chart" height="220"></canvas>
+          <h4>Activité · 14 derniers jours</h4>
+          <canvas id="activity-chart" height="230"></canvas>
         </div>
         <div class="chart-card" style="grid-column:1/-1">
           <h4>Erreurs les plus difficiles</h4>
@@ -291,10 +1070,14 @@
   </div>
 </div>
 
-<!-- MODAL ADD/EDIT -->
+<!-- MODAL -->
 <div class="modal-bg hidden" id="modal-bg" onclick="closeModalBg(event)">
   <div class="modal">
-    <h3 id="modal-title">Nouvelle erreur</h3>
+    <div class="modal-header">
+      <span id="modal-icon" style="font-size:22px">📝</span>
+      <h3 id="modal-title">Nouvelle erreur</h3>
+    </div>
+
     <div class="form-group">
       <label>Question / Erreur commise *</label>
       <textarea id="f-question" placeholder="Quelle était la question ou l'erreur ?"></textarea>
@@ -311,12 +1094,12 @@
       </div>
       <div class="form-group">
         <label>Source</label>
-        <input id="f-source" placeholder="Ex: QCM Fac, ECN 2022...">
+        <input id="f-source" placeholder="Ex: ECN 2022, QCM…">
       </div>
     </div>
     <div class="form-group">
       <label>Tags (séparés par des virgules)</label>
-      <input id="f-tags" placeholder="Ex: ECG, insuffisance, traitement">
+      <input id="f-tags" placeholder="Ex: ECG, traitement, urgence">
     </div>
     <div class="form-group">
       <label>Difficulté</label>
@@ -326,15 +1109,21 @@
         <button class="diff-btn d3" onclick="setDiff(3)">🔴 Difficile</button>
       </div>
     </div>
+
     <div class="modal-actions">
-      <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
       <button class="btn btn-primary" onclick="saveError()">Enregistrer</button>
     </div>
   </div>
 </div>
 
+<!-- TOAST -->
+<div id="toast-container"></div>
+
 <script>
-// =================== STATE ===================
+// ============================================================
+// STATE
+// ============================================================
 let currentView = 'dashboard';
 let currentSubjectFilter = '';
 let currentSearch = '';
@@ -346,27 +1135,67 @@ let reviewFlipped = false;
 let reviewCorrect = 0;
 let charts = {};
 
-const SUBJECT_COLORS = [
-  '#1a4a7a','#2563a8','#0891b2','#0d9488','#16a34a',
-  '#65a30d','#ca8a04','#ea580c','#dc2626','#9333ea','#db2777'
+const PALETTE = [
+  '#22c55e','#16a34a','#ec4899','#f43f5e','#f59e0b',
+  '#10b981','#06b6d4','#3b82f6','#84cc16','#f97316'
 ];
 
-function subjectColor(s, idx) {
-  return SUBJECT_COLORS[idx % SUBJECT_COLORS.length];
+// ============================================================
+// UTILS
+// ============================================================
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
-// =================== NAVIGATION ===================
+async function api(url, method = 'GET', body = null) {
+  const opts = { method, headers: {'Content-Type':'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+function toast(msg, type = 'default') {
+  const icons = { success: '✓', danger: '✕', default: 'ℹ' };
+  const colors = { success: '#10b981', danger: '#f43f5e', default: '#22c55e' };
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = `<span style="color:${colors[type]};font-weight:700">${icons[type]}</span> ${msg}`;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(() => {
+    t.classList.add('out');
+    setTimeout(() => t.remove(), 300);
+  }, 2800);
+}
+
+function animateCount(el, to) {
+  const from = 0;
+  const duration = 800;
+  const start = performance.now();
+  const update = (now) => {
+    const p = Math.min((now - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (to - from) * ease);
+    if (p < 1) requestAnimationFrame(update);
+  };
+  requestAnimationFrame(update);
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
 function showView(view) {
   currentView = view;
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + view).classList.add('active');
-  document.querySelectorAll('#sidebar nav a').forEach(a => a.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(a => a.classList.remove('active'));
   document.getElementById('nav-' + view).classList.add('active');
 
-  const titles = {dashboard:'Tableau de bord', errors:'Mes erreurs', review:'Réviser', stats:'Statistiques'};
+  const titles = { dashboard:'Tableau de bord', errors:'Mes erreurs', review:'Réviser', stats:'Statistiques' };
   document.getElementById('page-title').textContent = titles[view];
-  document.getElementById('search-input').style.display = view === 'errors' ? 'block' : 'none';
-  document.getElementById('btn-add').style.display = view === 'errors' ? 'inline-block' : 'none';
+
+  const showSearch = view === 'errors';
+  document.getElementById('search-wrap').style.display = showSearch ? 'block' : 'none';
+  document.getElementById('btn-add').style.display = view === 'errors' ? 'inline-flex' : 'none';
 
   if (view === 'dashboard') loadDashboard();
   else if (view === 'errors') loadErrors();
@@ -376,9 +1205,9 @@ function showView(view) {
 
 function filterBySubject(subject) {
   currentSubjectFilter = subject;
-  document.querySelectorAll('.subject-chip').forEach(c => {
-    c.classList.toggle('active', c.dataset.subject === subject);
-  });
+  document.querySelectorAll('.subject-chip').forEach(c =>
+    c.classList.toggle('active', c.dataset.subject === subject)
+  );
   showView('errors');
 }
 
@@ -387,76 +1216,96 @@ function handleSearch(val) {
   loadErrors();
 }
 
-// =================== SUBJECTS SIDEBAR ===================
+// ============================================================
+// SUBJECT NAV
+// ============================================================
 async function loadSubjectNav() {
   const subjects = await api('/api/subjects');
+
   const nav = document.getElementById('subject-nav');
-  nav.innerHTML = subjects.map(s =>
-    `<span class="subject-chip" data-subject="${s.subject}" onclick="filterBySubject('${s.subject}')">${s.subject} <small>(${s.count})</small></span>`
-  ).join('');
+  nav.innerHTML = subjects.map((s, i) => `
+    <div class="subject-chip" data-subject="${escHtml(s.subject)}" onclick="filterBySubject('${escHtml(s.subject)}')">
+      <span class="subject-dot" style="background:${PALETTE[i % PALETTE.length]}"></span>
+      <span>${escHtml(s.subject)}</span>
+      <span class="subject-count">${s.count}</span>
+    </div>
+  `).join('');
 
-  // datalist
+  document.getElementById('nc-errors').textContent = subjects.reduce((a,s) => a + s.count, 0);
+
   const dl = document.getElementById('subject-datalist');
-  dl.innerHTML = subjects.map(s => `<option value="${s.subject}">`).join('');
+  dl.innerHTML = subjects.map(s => `<option value="${escHtml(s.subject)}">`).join('');
 
-  // review select
   const rs = document.getElementById('review-subject');
   const cur = rs.value;
   rs.innerHTML = '<option value="">Toutes les matières</option>' +
-    subjects.map(s => `<option value="${s.subject}"${s.subject===cur?' selected':''}>${s.subject}</option>`).join('');
+    subjects.map(s => `<option value="${escHtml(s.subject)}"${s.subject===cur?' selected':''}>${escHtml(s.subject)}</option>`).join('');
 }
 
-// =================== API ===================
-async function api(url, method='GET', body=null) {
-  const opts = { method, headers: {'Content-Type':'application/json'} };
-  if (body) opts.body = JSON.stringify(body);
-  const r = await fetch(url, opts);
-  return r.json();
-}
-
-// =================== DASHBOARD ===================
+// ============================================================
+// DASHBOARD
+// ============================================================
 async function loadDashboard() {
   const [stats, errors] = await Promise.all([api('/api/stats'), api('/api/errors')]);
-
   const pct = stats.total_reviews > 0 ? Math.round(stats.correct_reviews / stats.total_reviews * 100) : 0;
 
-  document.getElementById('dash-stats').innerHTML = `
-    <div class="stat-card"><div class="stat-val">${stats.total}</div><div class="stat-label">Erreurs enregistrées</div></div>
-    <div class="stat-card"><div class="stat-val">${stats.reviewed}</div><div class="stat-label">Déjà révisées</div></div>
-    <div class="stat-card"><div class="stat-val">${stats.total_reviews}</div><div class="stat-label">Révisions au total</div></div>
-    <div class="stat-card"><div class="stat-val">${pct}%</div><div class="stat-label">Taux de réussite</div></div>
-  `;
+  const statData = [
+    { icon:'📋', val: stats.total,        label:'Erreurs enregistrées' },
+    { icon:'🧠', val: stats.reviewed,     label:'Erreurs révisées' },
+    { icon:'🔁', val: stats.total_reviews,label:'Révisions au total' },
+    { icon:'🎯', val: pct + '%',          label:'Taux de réussite', raw: pct },
+  ];
 
-  // Recent activity chart
+  document.getElementById('dash-stats').innerHTML = statData.map(s => `
+    <div class="stat-card">
+      <span class="stat-icon">${s.icon}</span>
+      <div class="stat-val count-up" data-val="${s.raw !== undefined ? s.raw : s.val}">${typeof s.val === 'number' ? 0 : s.val}</div>
+      <div class="stat-label">${s.label}</div>
+    </div>
+  `).join('');
+
+  document.querySelectorAll('#dash-stats .count-up').forEach(el => {
+    const v = parseInt(el.dataset.val);
+    if (!isNaN(v)) animateCount(el, v);
+  });
+
+  // Chart
   const labels = stats.recent_activity.map(r => r.day.slice(5));
   const totals = stats.recent_activity.map(r => r.total);
   const corrects = stats.recent_activity.map(r => r.correct);
 
   if (charts.dash) charts.dash.destroy();
-  const ctx = document.getElementById('dash-chart').getContext('2d');
-  charts.dash = new Chart(ctx, {
+  charts.dash = new Chart(document.getElementById('dash-chart').getContext('2d'), {
     type: 'bar',
     data: {
       labels,
       datasets: [
-        { label: 'Correctes', data: corrects, backgroundColor: '#16a34a88' },
-        { label: 'Incorrectes', data: totals.map((t,i) => t - corrects[i]), backgroundColor: '#dc262688' },
+        { label:'Correctes', data: corrects, backgroundColor: '#10b98180', borderRadius: 6 },
+        { label:'Incorrectes', data: totals.map((t,i) => t - corrects[i]), backgroundColor: '#f43f5e80', borderRadius: 6 },
       ]
     },
-    options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: '#64748b', boxRadius: 4 } } },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { color: '#64748b' } },
+        y: { stacked: true, beginAtZero: true, grid: { color: '#1a2235' }, ticks: { color: '#64748b' } }
+      }
+    }
   });
 
-  // Recent errors
-  const recent = errors.slice(0, 6);
-  document.getElementById('recent-list').innerHTML = recent.length ? recent.map(e => `
+  // Recent
+  document.getElementById('recent-list').innerHTML = errors.slice(0,6).map(e => `
     <li onclick="showView('errors')">
-      <div>${e.question.length > 60 ? e.question.slice(0,60)+'…' : e.question}</div>
-      <div class="ri-sub">${e.subject} · ${e.created_at.slice(0,10)}</div>
+      <div class="ri-q">${escHtml(e.question.length > 55 ? e.question.slice(0,55)+'…' : e.question)}</div>
+      <div class="ri-meta">${escHtml(e.subject)} · ${e.created_at.slice(0,10)}</div>
     </li>
-  `).join('') : '<li style="color:var(--muted)">Aucune erreur enregistrée</li>';
+  `).join('') || '<li style="color:var(--muted);font-size:13px">Aucune erreur</li>';
 }
 
-// =================== ERRORS LIST ===================
+// ============================================================
+// ERRORS LIST
+// ============================================================
 async function loadErrors() {
   let url = '/api/errors?';
   if (currentSubjectFilter) url += `subject=${encodeURIComponent(currentSubjectFilter)}&`;
@@ -465,48 +1314,55 @@ async function loadErrors() {
 
   const grid = document.getElementById('errors-grid');
   if (!errors.length) {
-    grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="icon">📝</div><h3>Aucune erreur trouvée</h3><p>Clique sur "Ajouter une erreur" pour commencer</p></div>`;
+    grid.innerHTML = `
+      <div class="empty" style="grid-column:1/-1">
+        <span class="empty-icon">📝</span>
+        <h3>Aucune erreur trouvée</h3>
+        <p>Commence à enregistrer tes erreurs pour les réviser</p>
+        <button class="btn btn-primary" onclick="openModal()">+ Ajouter une erreur</button>
+      </div>`;
     return;
   }
 
-  grid.innerHTML = errors.map(e => renderCard(e)).join('');
+  grid.innerHTML = errors.map((e, i) => renderCard(e, i)).join('');
 }
 
-function renderCard(e) {
-  const tags = e.tags ? e.tags.split(',').filter(t=>t.trim()).map(t=>`<span class="tag">${t.trim()}</span>`).join('') : '';
+function renderCard(e, i = 0) {
+  const color = PALETTE[i % PALETTE.length];
+  const diffLabel = ['','🟢 Facile','🟡 Moyen','🔴 Difficile'][e.difficulty] || '';
   const diffColor = ['','var(--success)','var(--warn)','var(--danger)'][e.difficulty] || 'var(--muted)';
+  const tags = e.tags ? e.tags.split(',').filter(t=>t.trim()).map(t=>`<span class="tag">${escHtml(t.trim())}</span>`).join('') : '';
   const pct = e.review_count > 0 ? Math.round(e.correct_count / e.review_count * 100) : null;
-  const pctStr = pct !== null ? `${pct}% (${e.review_count}x)` : 'Jamais révisée';
+  const rateColor = pct === null ? 'var(--muted)' : pct >= 70 ? 'var(--success)' : pct >= 40 ? 'var(--warn)' : 'var(--danger)';
+  const rateStr = pct !== null ? `<span class="success-rate" style="color:${rateColor};background:${rateColor}22">${pct}% · ${e.review_count}x</span>` : `<span style="color:var(--muted);font-size:11px">Non révisée</span>`;
 
   return `
-  <div class="error-card">
-    <div class="card-header">
-      <span class="subject-badge" style="background:${subjectColor(e.subject,0)}22;color:${subjectColor(e.subject,0)}">${e.subject}</span>
+  <div class="error-card" style="animation-delay:${i * 40}ms">
+    <div class="card-top">
+      <span class="subject-badge" style="background:${color}22;color:${color}">${escHtml(e.subject)}</span>
+      <span class="diff-pill" style="background:${diffColor}22;color:${diffColor}">${diffLabel}</span>
       <div class="card-actions">
-        <button class="icon-btn" onclick="openModal(${e.id})" title="Modifier">✏️</button>
-        <button class="icon-btn" onclick="deleteError(${e.id})" title="Supprimer">🗑️</button>
+        <button class="btn-icon" onclick="openModal(${e.id})" title="Modifier">✏️</button>
+        <button class="btn-icon" onclick="deleteError(${e.id})" title="Supprimer">🗑</button>
       </div>
     </div>
     <div class="card-question">${escHtml(e.question)}</div>
+    <div class="card-divider"></div>
     <div class="card-answer">${escHtml(e.answer)}</div>
     <div class="card-footer">
       ${tags}
-      <span class="card-meta">
-        <span class="diff-dot" style="background:${diffColor}"></span>
-        ${pctStr}
-      </span>
+      <span class="card-meta">${rateStr}</span>
     </div>
   </div>`;
 }
 
-function escHtml(s) {
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-
-// =================== MODAL ===================
-function openModal(id=null) {
+// ============================================================
+// MODAL
+// ============================================================
+function openModal(id = null) {
   editingId = id;
   document.getElementById('modal-title').textContent = id ? 'Modifier l\'erreur' : 'Nouvelle erreur';
+  document.getElementById('modal-icon').textContent = id ? '✏️' : '📝';
   document.getElementById('modal-bg').classList.remove('hidden');
 
   if (id) {
@@ -519,11 +1375,7 @@ function openModal(id=null) {
       setDiff(e.difficulty || 2);
     });
   } else {
-    document.getElementById('f-question').value = '';
-    document.getElementById('f-answer').value = '';
-    document.getElementById('f-subject').value = '';
-    document.getElementById('f-source').value = '';
-    document.getElementById('f-tags').value = '';
+    ['f-question','f-answer','f-subject','f-source','f-tags'].forEach(id => document.getElementById(id).value = '');
     setDiff(2);
   }
 }
@@ -539,9 +1391,12 @@ function setDiff(n) {
 
 async function saveError() {
   const question = document.getElementById('f-question').value.trim();
-  const answer = document.getElementById('f-answer').value.trim();
-  const subject = document.getElementById('f-subject').value.trim();
-  if (!question || !answer || !subject) { alert('Question, réponse et matière sont obligatoires.'); return; }
+  const answer   = document.getElementById('f-answer').value.trim();
+  const subject  = document.getElementById('f-subject').value.trim();
+  if (!question || !answer || !subject) {
+    toast('Question, réponse et matière sont obligatoires.', 'danger');
+    return;
+  }
 
   const body = {
     question, answer, subject,
@@ -552,23 +1407,28 @@ async function saveError() {
 
   if (editingId) {
     await api(`/api/errors/${editingId}`, 'PUT', body);
+    toast('Erreur mise à jour', 'success');
   } else {
     await api('/api/errors', 'POST', body);
+    toast('Erreur enregistrée', 'success');
   }
 
   closeModal();
   await loadSubjectNav();
-  loadErrors();
+  if (currentView === 'errors') loadErrors();
 }
 
 async function deleteError(id) {
   if (!confirm('Supprimer cette erreur ?')) return;
   await api(`/api/errors/${id}`, 'DELETE');
+  toast('Erreur supprimée');
   await loadSubjectNav();
   loadErrors();
 }
 
-// =================== REVIEW / FLASHCARDS ===================
+// ============================================================
+// FLASHCARD REVIEW
+// ============================================================
 async function initReview() {
   await loadSubjectNav();
   startReview();
@@ -582,74 +1442,87 @@ async function startReview() {
   reviewIdx = 0;
   reviewCorrect = 0;
   reviewFlipped = false;
+  document.getElementById('review-btns').style.display = 'none';
   showCard();
 }
 
 function showCard() {
   const total = reviewQueue.length;
   const content = document.getElementById('review-content');
+  const btns = document.getElementById('review-btns');
 
   if (!total) {
-    content.innerHTML = `<div class="review-done"><div class="big-icon">📭</div><h3>Aucune erreur à réviser</h3><p>Ajoute des erreurs d'abord !</p><br><button class="btn btn-primary" onclick="showView('errors')">Ajouter des erreurs</button></div>`;
-    document.getElementById('progress-bar').style.width = '0%';
+    btns.style.display = 'none';
+    content.innerHTML = `
+      <div class="review-done">
+        <span class="big-emoji">📭</span>
+        <h3>Rien à réviser</h3>
+        <p>Ajoute des erreurs pour commencer</p>
+        <br>
+        <button class="btn btn-primary" onclick="showView('errors')">+ Ajouter des erreurs</button>
+      </div>`;
+    document.getElementById('progress-fill').style.width = '0%';
     document.getElementById('progress-label').textContent = '';
     return;
   }
 
   if (reviewIdx >= total) {
+    btns.style.display = 'none';
     const pct = Math.round(reviewCorrect / total * 100);
+    const emoji = pct >= 80 ? '🎉' : pct >= 50 ? '💪' : '📚';
     content.innerHTML = `
       <div class="review-done">
-        <div class="big-icon">${pct >= 80 ? '🎉' : pct >= 50 ? '💪' : '📚'}</div>
+        <span class="big-emoji">${emoji}</span>
         <h3>Session terminée !</h3>
-        <p>${reviewCorrect} / ${total} correctes (${pct}%)</p>
+        <div class="score">${pct}%</div>
+        <p>${reviewCorrect} correctes sur ${total} cartes</p>
         <br>
-        <button class="btn btn-primary" onclick="startReview()">Recommencer</button>
+        <button class="btn btn-primary" onclick="startReview()">↺ Recommencer</button>
       </div>`;
-    document.getElementById('progress-bar').style.width = '100%';
+    document.getElementById('progress-fill').style.width = '100%';
     document.getElementById('progress-label').textContent = `${total}/${total}`;
     return;
   }
 
   const pct = Math.round(reviewIdx / total * 100);
-  document.getElementById('progress-bar').style.width = pct + '%';
-  document.getElementById('progress-label').textContent = `${reviewIdx}/${total}`;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = `${reviewIdx} / ${total} cartes`;
 
   const e = reviewQueue[reviewIdx];
   reviewFlipped = false;
+  btns.style.display = 'none';
 
-  const diffLabel = ['','🟢','🟡','🔴'][e.difficulty] || '';
-  const tags = e.tags ? e.tags.split(',').filter(t=>t.trim()).slice(0,3).map(t=>`<span class="tag">${t.trim()}</span>`).join(' ') : '';
+  const subjectColor = PALETTE[reviewQueue.findIndex(x => x.subject === e.subject) % PALETTE.length] || PALETTE[0];
+  const tags = e.tags ? e.tags.split(',').filter(t=>t.trim()).slice(0,3)
+    .map(t=>`<span class="tag">${escHtml(t.trim())}</span>`).join(' ') : '';
 
   content.innerHTML = `
-    <div class="flashcard" onclick="flipCard()">
-      <span class="fc-label">QUESTION · ${escHtml(e.subject)}</span>
-      <div class="fc-text">${escHtml(e.question)}</div>
-      <div class="fc-hint">Clique pour voir la réponse</div>
-      <span class="fc-badge">${diffLabel}</span>
-    </div>
-    <div class="review-btns" style="display:none" id="review-answer-btns">
-      <button class="btn btn-danger" onclick="recordReview(false)">✗ Incorrect</button>
-      <button class="btn btn-success" onclick="recordReview(true)">✓ Correct</button>
-    </div>
-  `;
+    <div class="fc-scene">
+      <div class="fc-card" id="fc" onclick="flipCard()">
+        <div class="fc-face fc-front">
+          <div class="fc-ripple"></div>
+          <span class="subject-badge" style="background:${subjectColor}22;color:${subjectColor};position:absolute;top:20px;left:20px">${escHtml(e.subject)}</span>
+          <span class="fc-tag">Question</span>
+          <div class="fc-question">${escHtml(e.question)}</div>
+          <div class="fc-hint">👆 Clique pour révéler la réponse</div>
+        </div>
+        <div class="fc-face fc-back">
+          <span class="fc-tag">Réponse</span>
+          <div class="fc-question" style="font-size:16px;color:var(--muted2);margin-bottom:16px">${escHtml(e.question)}</div>
+          <div class="fc-answer">${escHtml(e.answer)}</div>
+          ${tags ? `<div style="margin-top:16px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${tags}</div>` : ''}
+        </div>
+      </div>
+    </div>`;
 }
 
 function flipCard() {
   if (reviewFlipped) return;
   reviewFlipped = true;
-  const e = reviewQueue[reviewIdx];
-  const tags = e.tags ? e.tags.split(',').filter(t=>t.trim()).slice(0,3).map(t=>`<span class="tag">${t.trim()}</span>`).join(' ') : '';
-
-  const card = document.querySelector('.flashcard');
-  card.style.cursor = 'default';
-  card.innerHTML = `
-    <span class="fc-label">RÉPONSE CORRECTE</span>
-    <div class="fc-text">${escHtml(e.question)}</div>
-    <div class="fc-answer">${escHtml(e.answer)}</div>
-    ${tags ? `<div>${tags}</div>` : ''}
-  `;
-  document.getElementById('review-answer-btns').style.display = 'flex';
+  document.getElementById('fc').classList.add('flipped');
+  setTimeout(() => {
+    document.getElementById('review-btns').style.display = 'grid';
+  }, 400);
 }
 
 async function recordReview(correct) {
@@ -660,63 +1533,109 @@ async function recordReview(correct) {
   showCard();
 }
 
-// =================== STATS ===================
+// ============================================================
+// STATS
+// ============================================================
 async function loadStats() {
   const stats = await api('/api/stats');
-
   const pct = stats.total_reviews > 0 ? Math.round(stats.correct_reviews / stats.total_reviews * 100) : 0;
-  document.getElementById('stats-cards').innerHTML = `
-    <div class="stat-card"><div class="stat-val">${stats.total}</div><div class="stat-label">Erreurs enregistrées</div></div>
-    <div class="stat-card"><div class="stat-val">${stats.reviewed}</div><div class="stat-label">Erreurs révisées</div></div>
-    <div class="stat-card"><div class="stat-val">${stats.total_reviews}</div><div class="stat-label">Révisions au total</div></div>
-    <div class="stat-card"><div class="stat-val">${pct}%</div><div class="stat-label">Taux de réussite global</div></div>
-  `;
 
-  // Subject chart
+  const statData = [
+    { icon:'📋', val: stats.total,         label:'Erreurs enregistrées' },
+    { icon:'🧠', val: stats.reviewed,      label:'Erreurs révisées' },
+    { icon:'🔁', val: stats.total_reviews, label:'Révisions au total' },
+    { icon:'🎯', val: pct,                 label:'Taux de réussite', suffix:'%' },
+  ];
+
+  document.getElementById('stats-cards').innerHTML = statData.map(s => `
+    <div class="stat-card">
+      <span class="stat-icon">${s.icon}</span>
+      <div class="stat-val count-up" data-val="${s.val}" data-suffix="${s.suffix||''}">0</div>
+      <div class="stat-label">${s.label}</div>
+    </div>
+  `).join('');
+
+  document.querySelectorAll('#stats-cards .count-up').forEach(el => {
+    const v = parseInt(el.dataset.val);
+    const suffix = el.dataset.suffix || '';
+    animateCount(el, v);
+    if (suffix) setTimeout(() => el.textContent = el.textContent + suffix, 820);
+  });
+
+  // Subject doughnut
   if (charts.subject) charts.subject.destroy();
-  const ctx1 = document.getElementById('subject-chart').getContext('2d');
-  charts.subject = new Chart(ctx1, {
+  charts.subject = new Chart(document.getElementById('subject-chart').getContext('2d'), {
     type: 'doughnut',
     data: {
       labels: stats.by_subject.map(s => s.subject),
-      datasets: [{ data: stats.by_subject.map(s => s.count), backgroundColor: SUBJECT_COLORS }]
+      datasets: [{ data: stats.by_subject.map(s => s.count), backgroundColor: PALETTE, borderWidth: 0, hoverOffset: 8 }]
     },
-    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+    options: {
+      responsive: true,
+      cutout: '65%',
+      plugins: { legend: { position:'bottom', labels: { color:'#64748b', padding:16, boxRadius:4 } } }
+    }
   });
 
-  // Activity chart
+  // Activity bar
   if (charts.activity) charts.activity.destroy();
-  const ctx2 = document.getElementById('activity-chart').getContext('2d');
   const labels = stats.recent_activity.map(r => r.day.slice(5));
   const totals = stats.recent_activity.map(r => r.total);
   const corrects = stats.recent_activity.map(r => r.correct);
-  charts.activity = new Chart(ctx2, {
+  charts.activity = new Chart(document.getElementById('activity-chart').getContext('2d'), {
     type: 'bar',
     data: {
       labels,
       datasets: [
-        { label: 'Correctes', data: corrects, backgroundColor: '#16a34a88' },
-        { label: 'Incorrectes', data: totals.map((t,i) => t - corrects[i]), backgroundColor: '#dc262688' },
+        { label:'Correctes',   data: corrects, backgroundColor:'#10b98180', borderRadius:6 },
+        { label:'Incorrectes', data: totals.map((t,i) => t - corrects[i]), backgroundColor:'#f43f5e80', borderRadius:6 },
       ]
     },
-    options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+    options: {
+      responsive: true,
+      plugins: { legend: { labels:{ color:'#64748b', boxRadius:4 } } },
+      scales: {
+        x: { stacked:true, grid:{ display:false }, ticks:{ color:'#64748b' } },
+        y: { stacked:true, beginAtZero:true, grid:{ color:'#1a2235' }, ticks:{ color:'#64748b' } }
+      }
+    }
   });
 
   // Hardest
-  document.getElementById('hardest-list').innerHTML = stats.hardest.length ? stats.hardest.map(e => {
-    const pct = Math.round(e.success_rate * 100);
-    const color = pct < 40 ? 'var(--danger)' : pct < 70 ? 'var(--warn)' : 'var(--success)';
-    return `<li>
-      <div>
-        <div style="font-weight:500">${escHtml(e.question.slice(0,70))}${e.question.length>70?'…':''}</div>
-        <div style="font-size:12px;color:var(--muted)">${e.subject} · ${e.review_count} révision(s)</div>
-      </div>
-      <span class="pct-badge" style="color:${color}">${pct}%</span>
-    </li>`;
-  }).join('') : '<li style="color:var(--muted)">Révise des erreurs pour voir les statistiques</li>';
+  document.getElementById('hardest-list').innerHTML = stats.hardest.length
+    ? stats.hardest.map((e, i) => {
+        const p = Math.round(e.success_rate * 100);
+        const c = p < 40 ? 'var(--danger)' : p < 70 ? 'var(--warn)' : 'var(--success)';
+        return `<li>
+          <div class="hardest-rank">${i+1}</div>
+          <div class="hardest-text">
+            <strong>${escHtml(e.question.length>65 ? e.question.slice(0,65)+'…' : e.question)}</strong>
+            <span>${escHtml(e.subject)} · ${e.review_count} révision(s)</span>
+          </div>
+          <span class="pct-ring" style="color:${c}">${p}%</span>
+        </li>`;
+      }).join('')
+    : '<li style="color:var(--muted);font-size:13px;padding:16px 0">Révise des cartes pour voir les stats ici</li>';
 }
 
-// =================== INIT ===================
+// ============================================================
+// KEYBOARD SHORTCUTS
+// ============================================================
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+  if (e.key === ' ' && currentView === 'review' && !reviewFlipped && reviewQueue.length) {
+    e.preventDefault();
+    flipCard();
+  }
+  if (currentView === 'review' && reviewFlipped) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') recordReview(true);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') recordReview(false);
+  }
+});
+
+// ============================================================
+// INIT
+// ============================================================
 async function init() {
   await loadSubjectNav();
   loadDashboard();

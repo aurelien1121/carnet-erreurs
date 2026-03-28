@@ -1,19 +1,30 @@
-import sqlite3
-import json
 import os
+import json
 from datetime import datetime
 from flask import Flask, jsonify, request, render_template, g
+import psycopg2
+from psycopg2.extras import RealDictCursor
 
 app = Flask(__name__)
-DATABASE = "carnet.db"
 
+# Support both PostgreSQL (production) and SQLite (local dev)
+DATABASE_URL = os.environ.get("DATABASE_URL")
+USE_POSTGRES = DATABASE_URL is not None
+
+if USE_POSTGRES:
+    if DATABASE_URL.startswith("postgres://"):
+        DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
 def get_db():
     db = getattr(g, "_database", None)
     if db is None:
-        db = g._database = sqlite3.connect(DATABASE)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys = ON")
+        if USE_POSTGRES:
+            db = g._database = psycopg2.connect(DATABASE_URL)
+        else:
+            import sqlite3
+            db = g._database = sqlite3.connect("carnet.db")
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys = ON")
     return db
 
 
@@ -24,33 +35,79 @@ def close_connection(exception):
         db.close()
 
 
+def execute_query(query, params=()):
+    """Execute query with automatic parameter conversion."""
+    db = get_db()
+    if USE_POSTGRES:
+        query_pg = query.replace("?", "%s")
+        cur = db.cursor(cursor_factory=RealDictCursor)
+        cur.execute(query_pg, params)
+        if query_pg.strip().upper().startswith("SELECT"):
+            return cur.fetchall()
+        db.commit()
+        return cur
+    else:
+        cur = db.execute(query, params)
+        if query.strip().upper().startswith("SELECT"):
+            return cur.fetchall()
+        db.commit()
+        return cur
+
+
 def init_db():
     with app.app_context():
         db = get_db()
-        db.executescript("""
-            CREATE TABLE IF NOT EXISTS errors (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                question TEXT NOT NULL,
-                answer TEXT NOT NULL,
-                subject TEXT NOT NULL,
-                tags TEXT DEFAULT '',
-                source TEXT DEFAULT '',
-                difficulty INTEGER DEFAULT 2,
-                created_at TEXT DEFAULT (datetime('now')),
-                last_reviewed TEXT,
-                review_count INTEGER DEFAULT 0,
-                correct_count INTEGER DEFAULT 0
-            );
+        if USE_POSTGRES:
+            cur = db.cursor()
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS errors (
+                    id SERIAL PRIMARY KEY,
+                    question TEXT NOT NULL,
+                    answer TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    tags TEXT DEFAULT '',
+                    source TEXT DEFAULT '',
+                    difficulty INTEGER DEFAULT 2,
+                    created_at TIMESTAMP DEFAULT NOW(),
+                    last_reviewed TIMESTAMP,
+                    review_count INTEGER DEFAULT 0,
+                    correct_count INTEGER DEFAULT 0
+                )
+            """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS reviews (
+                    id SERIAL PRIMARY KEY,
+                    error_id INTEGER NOT NULL REFERENCES errors(id) ON DELETE CASCADE,
+                    reviewed_at TIMESTAMP DEFAULT NOW(),
+                    correct INTEGER NOT NULL
+                )
+            """)
+            db.commit()
+        else:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS errors (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    question TEXT NOT NULL,
+                    answer TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    tags TEXT DEFAULT '',
+                    source TEXT DEFAULT '',
+                    difficulty INTEGER DEFAULT 2,
+                    created_at TEXT DEFAULT (datetime('now')),
+                    last_reviewed TEXT,
+                    review_count INTEGER DEFAULT 0,
+                    correct_count INTEGER DEFAULT 0
+                );
 
-            CREATE TABLE IF NOT EXISTS reviews (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                error_id INTEGER NOT NULL,
-                reviewed_at TEXT DEFAULT (datetime('now')),
-                correct INTEGER NOT NULL,
-                FOREIGN KEY (error_id) REFERENCES errors(id) ON DELETE CASCADE
-            );
-        """)
-        db.commit()
+                CREATE TABLE IF NOT EXISTS reviews (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    error_id INTEGER NOT NULL,
+                    reviewed_at TEXT DEFAULT (datetime('now')),
+                    correct INTEGER NOT NULL,
+                    FOREIGN KEY (error_id) REFERENCES errors(id) ON DELETE CASCADE
+                );
+            """)
+            db.commit()
 
 
 # ---------- API Erreurs ----------
@@ -66,10 +123,18 @@ def list_errors():
         query += " AND subject = ?"
         params.append(subject)
     if search:
-        query += " AND (question LIKE ? OR answer LIKE ? OR tags LIKE ?)"
+        query += " AND (question ILIKE ? OR answer ILIKE ? OR tags ILIKE ?)"
         params += [f"%{search}%", f"%{search}%", f"%{search}%"]
     query += " ORDER BY created_at DESC"
-    rows = db.execute(query, params).fetchall()
+
+    if USE_POSTGRES:
+        query = query.replace("?", "%s").replace("ILIKE", "ILIKE")
+        cur = db.cursor(cursor_factory=RealDictCursor)
+        cur.execute(query, params)
+        rows = cur.fetchall()
+    else:
+        query = query.replace("ILIKE", "LIKE")
+        rows = db.execute(query, params).fetchall()
     return jsonify([dict(r) for r in rows])
 
 
@@ -77,56 +142,75 @@ def list_errors():
 def create_error():
     data = request.json
     db = get_db()
-    cursor = db.execute(
-        "INSERT INTO errors (question, answer, subject, tags, source, difficulty) VALUES (?, ?, ?, ?, ?, ?)",
-        (
-            data["question"],
-            data["answer"],
-            data["subject"],
-            data.get("tags", ""),
-            data.get("source", ""),
-            data.get("difficulty", 2),
-        ),
-    )
-    db.commit()
-    row = db.execute("SELECT * FROM errors WHERE id = ?", (cursor.lastrowid,)).fetchone()
-    return jsonify(dict(row)), 201
+    query = "INSERT INTO errors (question, answer, subject, tags, source, difficulty) VALUES (?, ?, ?, ?, ?, ?) RETURNING id"
+    params = (data["question"], data["answer"], data["subject"], data.get("tags", ""), data.get("source", ""), data.get("difficulty", 2))
+
+    if USE_POSTGRES:
+        query = query.replace("?", "%s")
+        cur = db.cursor(cursor_factory=RealDictCursor)
+        cur.execute(query, params)
+        row = cur.fetchone()
+        db.commit()
+        error_id = row['id']
+    else:
+        cur = db.execute(query.replace(" RETURNING id", ""), params)
+        db.commit()
+        error_id = cur.lastrowid
+        row = db.execute("SELECT * FROM errors WHERE id = ?", (error_id,)).fetchone()
+
+    return jsonify(dict(row) if isinstance(row, dict) else dict(row)), 201
 
 
 @app.route("/api/errors/<int:error_id>", methods=["GET"])
 def get_error(error_id):
     db = get_db()
-    row = db.execute("SELECT * FROM errors WHERE id = ?", (error_id,)).fetchone()
+    query = "SELECT * FROM errors WHERE id = ?"
+    if USE_POSTGRES:
+        query = query.replace("?", "%s")
+        cur = db.cursor(cursor_factory=RealDictCursor)
+        cur.execute(query, (error_id,))
+        row = cur.fetchone()
+    else:
+        row = db.execute(query, (error_id,)).fetchone()
+
     if not row:
         return jsonify({"error": "Not found"}), 404
-    return jsonify(dict(row))
+    return jsonify(dict(row) if isinstance(row, dict) else dict(row))
 
 
 @app.route("/api/errors/<int:error_id>", methods=["PUT"])
 def update_error(error_id):
     data = request.json
     db = get_db()
-    db.execute(
-        "UPDATE errors SET question=?, answer=?, subject=?, tags=?, source=?, difficulty=? WHERE id=?",
-        (
-            data["question"],
-            data["answer"],
-            data["subject"],
-            data.get("tags", ""),
-            data.get("source", ""),
-            data.get("difficulty", 2),
-            error_id,
-        ),
-    )
-    db.commit()
-    row = db.execute("SELECT * FROM errors WHERE id = ?", (error_id,)).fetchone()
-    return jsonify(dict(row))
+    query = "UPDATE errors SET question=?, answer=?, subject=?, tags=?, source=?, difficulty=? WHERE id=?"
+    params = (data["question"], data["answer"], data["subject"], data.get("tags", ""), data.get("source", ""), data.get("difficulty", 2), error_id)
+
+    if USE_POSTGRES:
+        query = query.replace("?", "%s")
+        cur = db.cursor()
+        cur.execute(query, params)
+        db.commit()
+        cur = db.cursor(cursor_factory=RealDictCursor)
+        cur.execute("SELECT * FROM errors WHERE id = %s", (error_id,))
+        row = cur.fetchone()
+    else:
+        db.execute(query, params)
+        db.commit()
+        row = db.execute("SELECT * FROM errors WHERE id = ?", (error_id,)).fetchone()
+
+    return jsonify(dict(row) if isinstance(row, dict) else dict(row))
 
 
 @app.route("/api/errors/<int:error_id>", methods=["DELETE"])
 def delete_error(error_id):
     db = get_db()
-    db.execute("DELETE FROM errors WHERE id = ?", (error_id,))
+    query = "DELETE FROM errors WHERE id = ?"
+    if USE_POSTGRES:
+        query = query.replace("?", "%s")
+        cur = db.cursor()
+        cur.execute(query, (error_id,))
+    else:
+        db.execute(query, (error_id,))
     db.commit()
     return jsonify({"ok": True})
 
@@ -136,18 +220,16 @@ def review_error(error_id):
     data = request.json
     correct = 1 if data.get("correct") else 0
     db = get_db()
-    db.execute(
-        "INSERT INTO reviews (error_id, correct) VALUES (?, ?)",
-        (error_id, correct),
-    )
-    db.execute(
-        """UPDATE errors SET
-            review_count = review_count + 1,
-            correct_count = correct_count + ?,
-            last_reviewed = datetime('now')
-           WHERE id = ?""",
-        (correct, error_id),
-    )
+    now = datetime.now().isoformat()
+
+    if USE_POSTGRES:
+        cur = db.cursor()
+        cur.execute("INSERT INTO reviews (error_id, correct, reviewed_at) VALUES (%s, %s, %s)", (error_id, correct, now))
+        cur.execute("""UPDATE errors SET review_count = review_count + 1, correct_count = correct_count + %s, last_reviewed = %s WHERE id = %s""", (correct, now, error_id))
+    else:
+        db.execute("INSERT INTO reviews (error_id, correct) VALUES (?, ?)", (error_id, correct))
+        db.execute("""UPDATE errors SET review_count = review_count + 1, correct_count = correct_count + ?, last_reviewed = datetime('now') WHERE id = ?""", (correct, error_id))
+
     db.commit()
     return jsonify({"ok": True})
 
@@ -156,14 +238,14 @@ def review_error(error_id):
 
 @app.route("/api/review/session", methods=["GET"])
 def review_session():
-    """Retourne les erreurs à réviser (priorité aux moins bien maîtrisées)."""
     db = get_db()
     subject = request.args.get("subject", "")
     limit = int(request.args.get("limit", 20))
+
     query = """
         SELECT *,
                CASE WHEN review_count = 0 THEN 0.0
-                    ELSE CAST(correct_count AS REAL) / review_count
+                    ELSE CAST(correct_count AS FLOAT) / review_count
                END AS success_rate
         FROM errors
         WHERE 1=1
@@ -174,7 +256,16 @@ def review_session():
         params.append(subject)
     query += " ORDER BY success_rate ASC, last_reviewed ASC NULLS FIRST LIMIT ?"
     params.append(limit)
-    rows = db.execute(query, params).fetchall()
+
+    if USE_POSTGRES:
+        query = query.replace("?", "%s")
+        cur = db.cursor(cursor_factory=RealDictCursor)
+        cur.execute(query, params)
+        rows = cur.fetchall()
+    else:
+        query = query.replace(" NULLS FIRST", "")
+        rows = db.execute(query, params).fetchall()
+
     return jsonify([dict(r) for r in rows])
 
 
@@ -184,33 +275,46 @@ def review_session():
 def stats():
     db = get_db()
 
-    total = db.execute("SELECT COUNT(*) as n FROM errors").fetchone()["n"]
-    reviewed = db.execute("SELECT COUNT(*) as n FROM errors WHERE review_count > 0").fetchone()["n"]
-    total_reviews = db.execute("SELECT COUNT(*) as n FROM reviews").fetchone()["n"]
-    correct_reviews = db.execute("SELECT COUNT(*) as n FROM reviews WHERE correct=1").fetchone()["n"]
+    if USE_POSTGRES:
+        cur = db.cursor(cursor_factory=RealDictCursor)
+        cur.execute("SELECT COUNT(*) as n FROM errors")
+        total = cur.fetchone()['n']
+        cur.execute("SELECT COUNT(*) as n FROM errors WHERE review_count > 0")
+        reviewed = cur.fetchone()['n']
+        cur.execute("SELECT COUNT(*) as n FROM reviews")
+        total_reviews = cur.fetchone()['n']
+        cur.execute("SELECT COUNT(*) as n FROM reviews WHERE correct=1")
+        correct_reviews = cur.fetchone()['n']
 
-    by_subject = db.execute(
-        """SELECT subject, COUNT(*) as count,
-                  SUM(review_count) as reviews,
-                  SUM(correct_count) as corrects
-           FROM errors GROUP BY subject ORDER BY count DESC"""
-    ).fetchall()
+        cur.execute("""SELECT subject, COUNT(*) as count, SUM(review_count) as reviews, SUM(correct_count) as corrects
+                       FROM errors GROUP BY subject ORDER BY count DESC""")
+        by_subject = cur.fetchall()
 
-    recent = db.execute(
-        """SELECT DATE(reviewed_at) as day, COUNT(*) as total, SUM(correct) as correct
-           FROM reviews
-           WHERE reviewed_at >= datetime('now', '-14 days')
-           GROUP BY day ORDER BY day"""
-    ).fetchall()
+        cur.execute("""SELECT DATE(reviewed_at)::TEXT as day, COUNT(*) as total, SUM(correct) as correct
+                       FROM reviews WHERE reviewed_at >= NOW() - INTERVAL '14 days'
+                       GROUP BY DATE(reviewed_at) ORDER BY day""")
+        recent = cur.fetchall()
 
-    hardest = db.execute(
-        """SELECT *,
-                  CASE WHEN review_count = 0 THEN NULL
-                       ELSE CAST(correct_count AS REAL) / review_count
-                  END AS success_rate
-           FROM errors WHERE review_count >= 2
-           ORDER BY success_rate ASC LIMIT 5"""
-    ).fetchall()
+        cur.execute("""SELECT *, CASE WHEN review_count = 0 THEN NULL ELSE CAST(correct_count AS FLOAT) / review_count END AS success_rate
+                       FROM errors WHERE review_count >= 2
+                       ORDER BY success_rate ASC LIMIT 5""")
+        hardest = cur.fetchall()
+    else:
+        total = db.execute("SELECT COUNT(*) as n FROM errors").fetchone()["n"]
+        reviewed = db.execute("SELECT COUNT(*) as n FROM errors WHERE review_count > 0").fetchone()["n"]
+        total_reviews = db.execute("SELECT COUNT(*) as n FROM reviews").fetchone()["n"]
+        correct_reviews = db.execute("SELECT COUNT(*) as n FROM reviews WHERE correct=1").fetchone()["n"]
+
+        by_subject = db.execute("""SELECT subject, COUNT(*) as count, SUM(review_count) as reviews, SUM(correct_count) as corrects
+                                   FROM errors GROUP BY subject ORDER BY count DESC""").fetchall()
+
+        recent = db.execute("""SELECT DATE(reviewed_at) as day, COUNT(*) as total, SUM(correct) as correct
+                              FROM reviews WHERE reviewed_at >= datetime('now', '-14 days')
+                              GROUP BY day ORDER BY day""").fetchall()
+
+        hardest = db.execute("""SELECT *, CASE WHEN review_count = 0 THEN NULL ELSE CAST(correct_count AS REAL) / review_count END AS success_rate
+                               FROM errors WHERE review_count >= 2
+                               ORDER BY success_rate ASC LIMIT 5""").fetchall()
 
     return jsonify({
         "total": total,
@@ -226,9 +330,13 @@ def stats():
 @app.route("/api/subjects", methods=["GET"])
 def subjects():
     db = get_db()
-    rows = db.execute(
-        "SELECT subject, COUNT(*) as count FROM errors GROUP BY subject ORDER BY subject"
-    ).fetchall()
+    if USE_POSTGRES:
+        cur = db.cursor(cursor_factory=RealDictCursor)
+        cur.execute("SELECT subject, COUNT(*) as count FROM errors GROUP BY subject ORDER BY subject")
+        rows = cur.fetchall()
+    else:
+        rows = db.execute("SELECT subject, COUNT(*) as count FROM errors GROUP BY subject ORDER BY subject").fetchall()
+
     return jsonify([dict(r) for r in rows])
 
 
@@ -241,9 +349,7 @@ def index():
 
 if __name__ == "__main__":
     init_db()
-    port = int(os.environ.get("PORT", 5000))
-    is_local = port == 5000
-    if is_local:
+    if not USE_POSTGRES:  # Only auto-open in dev mode
         import webbrowser, threading
         threading.Timer(0.8, lambda: webbrowser.open("http://127.0.0.1:5000")).start()
-    app.run(host="0.0.0.0", debug=False, port=port)
+    app.run(debug=False, port=int(os.environ.get("PORT", 5000)))

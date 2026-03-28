@@ -55,8 +55,8 @@ def execute_query(query, params=()):
 
 
 def init_db():
-    with app.app_context():
-        db = get_db()
+    db = get_db()
+    try:
         if USE_POSTGRES:
             cur = db.cursor()
             cur.execute("""
@@ -108,6 +108,9 @@ def init_db():
                 );
             """)
             db.commit()
+    except Exception as e:
+        print(f"Error initializing DB: {e}")
+        db.rollback()
 
 
 # ---------- API Erreurs ----------
@@ -342,9 +345,18 @@ def subjects():
 
 # ---------- Frontend ----------
 
-# Initialiser la BD au démarrage (fonctionne avec gunicorn et en direct)
-with app.app_context():
-    init_db()
+# Flag pour initialiser la BD une seule fois
+_db_initialized = False
+
+@app.before_request
+def init_db_once():
+    global _db_initialized
+    if not _db_initialized:
+        try:
+            init_db()
+            _db_initialized = True
+        except Exception as e:
+            print(f"Warning: DB init failed on request: {e}")
 
 
 @app.route("/")

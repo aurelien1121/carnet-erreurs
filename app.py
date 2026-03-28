@@ -2,8 +2,6 @@ import os
 import json
 from datetime import datetime
 from flask import Flask, jsonify, request, render_template, g
-import psycopg2
-from psycopg2.extras import RealDictCursor
 
 app = Flask(__name__)
 
@@ -12,6 +10,8 @@ DATABASE_URL = os.environ.get("DATABASE_URL")
 USE_POSTGRES = DATABASE_URL is not None
 
 if USE_POSTGRES:
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
     if DATABASE_URL.startswith("postgres://"):
         DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 

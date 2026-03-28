@@ -342,6 +342,11 @@ def subjects():
 
 # ---------- Frontend ----------
 
+# Initialiser la BD au démarrage (fonctionne avec gunicorn et en direct)
+with app.app_context():
+    init_db()
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
